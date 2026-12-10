@@ -14,13 +14,18 @@ ALLOWED_EXTENSIONS: frozenset[str] = frozenset({
     "zip", "rar", "7z",
     # Tek dosya HTML oyunları (Content.API ile uyumlu)
     "html", "htm",
-    # ZIP içindeki statik asset'ler (BundleValidator ile uyumlu)
+    # ZIP içindeki statik asset'ler (Content.API BundleValidator.AllowedExtensions ile uyumlu)
     "css", "json", "woff", "woff2", "ttf", "otf", "ico", "gif",
+    "js", "mjs", "map", "xml", "md", "webm", "ogg", "eot",
 })
 
 BLOCKED_EXTENSIONS: frozenset[str] = frozenset({
+    # "js" bilinçli olarak yok: arşiv tarayıcısı bu listeyi ZIP içindeki her dosyaya uygular ve HTML
+    # oyunlarının tamamı JavaScript içerir (js yasakken her oyun "blocked_inner_extension" ile
+    # reddediliyordu). Windows Script Host riski taşıyan kodlanmış JScript (jse) ve vbs yasak kalır;
+    # JS içeriği ClamAV + YARA + AI moderasyonu ile taranır.
     "exe", "msi", "bat", "cmd", "ps1", "vbs",
-    "js", "jse", "jar", "scr", "com", "dll",
+    "jse", "jar", "scr", "com", "dll",
     "hta", "reg", "lnk", "iso", "img",
     "apk", "dmg", "pkg",
     "php", "asp", "aspx", "jsp", "py", "sh",
@@ -44,6 +49,9 @@ EXTENSION_MIME_HINTS: dict[str, set[str]] = {
     "mp3": {"audio/mpeg"},
     "wav": {"audio/x-wav", "audio/wav"},
     "txt": {"text/plain"},
+    "md": {"text/plain", "text/markdown"},
+    "js": {"text/javascript", "application/javascript", "text/plain"},
+    "mjs": {"text/javascript", "application/javascript", "text/plain"},
     "html": {"text/html", "application/xhtml+xml"},
     "htm": {"text/html", "application/xhtml+xml"},
     "css": {"text/css", "text/plain"},

@@ -558,7 +558,7 @@ services:
         target: "/app/apps/files/policy_constants.py"
         type: "bind"
     labels:
-      dijitalatolye.guard-config-sha256: "d1866ee5f41d48c0"
+      dijitalatolye.guard-config-sha256: "c5cf30847610d950"
   guard-clamav:
     environment:
       CLAMAV_NO_CLAMD: "false"
@@ -692,7 +692,7 @@ services:
         target: "/patch/patch_policy_extensions.py"
         type: "bind"
     labels:
-      dijitalatolye.guard-config-sha256: "d1866ee5f41d48c0"
+      dijitalatolye.guard-config-sha256: "c5cf30847610d950"
   guard-nginx:
     depends_on:
       guard-frontend-publisher:
@@ -735,7 +735,7 @@ services:
         type: "volume"
         volume: {}
     labels:
-      dijitalatolye.guard-config-sha256: "d1866ee5f41d48c0"
+      dijitalatolye.guard-config-sha256: "c5cf30847610d950"
   guard-postgres:
     environment:
       POSTGRES_DB: "guard"
@@ -902,7 +902,7 @@ services:
         target: "/app/apps/files/policy_constants.py"
         type: "bind"
     labels:
-      dijitalatolye.guard-config-sha256: "d1866ee5f41d48c0"
+      dijitalatolye.guard-config-sha256: "c5cf30847610d950"
   guard-worker-delivery:
     command:
       - "worker-delivery"
@@ -974,7 +974,7 @@ services:
         target: "/app/apps/files/policy_constants.py"
         type: "bind"
     labels:
-      dijitalatolye.guard-config-sha256: "d1866ee5f41d48c0"
+      dijitalatolye.guard-config-sha256: "c5cf30847610d950"
   guard-worker-scan:
     command:
       - "worker-scan"
@@ -1049,7 +1049,7 @@ services:
         target: "/app/apps/files/policy_constants.py"
         type: "bind"
     labels:
-      dijitalatolye.guard-config-sha256: "d1866ee5f41d48c0"
+      dijitalatolye.guard-config-sha256: "c5cf30847610d950"
   identity:
     cpus: 1
     depends_on:
