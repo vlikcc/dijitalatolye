@@ -167,6 +167,25 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(component.uploadError()).toContain('Guard');
   }));
 
+  it('sınıf seçilince yalnızca o sınıflarda okutulan dersler listelenir', () => {
+    component.catalogSubjects.set(['Matematik', 'Robotik Kodlama', 'Fizik', 'Seçmeli Müzik (Ud)']);
+    (component as any).subjectGrades.set({
+      Matematik: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      'Robotik Kodlama': [5, 6, 7, 8],
+      Fizik: [9, 10, 11, 12],
+      'Seçmeli Müzik (Ud)': [],
+    });
+    expect(component.visibleSubjects().length).toBe(4);
+
+    component.toggleGradeLevel(6);
+    expect(component.visibleSubjects()).toEqual(['Matematik', 'Robotik Kodlama', 'Seçmeli Müzik (Ud)']);
+
+    component.toggleSubject('Matematik');
+    component.toggleGradeLevel(6);
+    component.toggleGradeLevel(10);
+    expect(component.visibleSubjects()).toEqual(['Matematik', 'Fizik', 'Seçmeli Müzik (Ud)']);
+  });
+
   it('ders ve sınıf seçilince katalog kazanımları yüklenir', fakeAsync(() => {
     const f = new File(['z'], 'b.zip');
     (component as any).handleFile(f);

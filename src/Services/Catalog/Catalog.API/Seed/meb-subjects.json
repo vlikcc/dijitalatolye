@@ -1,0 +1,418 @@
+[
+ {
+  "code": "afet-bilinci",
+  "name": "Afet Bilinci"
+ },
+ {
+  "code": "ahlak-ve-vatandaslik-egitimi",
+  "name": "Ahlak ve Vatandaşlık Eğitimi"
+ },
+ {
+  "code": "astronomi-ve-uzay-bilimleri",
+  "name": "Astronomi ve Uzay Bilimleri"
+ },
+ {
+  "code": "muzik-okullari-beden-egitimi-oyun-muzik",
+  "name": "Beden Eğitimi, Oyun ve Müzik"
+ },
+ {
+  "code": "beden-egitimi-ve-oyun",
+  "name": "Beden Eğitimi ve Oyun"
+ },
+ {
+  "code": "beden-egitimi-ve-spor",
+  "name": "Beden Eğitimi ve Spor"
+ },
+ {
+  "code": "spor-beden-egitimi-ve-sporun-temelleri",
+  "name": "Beden Eğitimi ve Sporun Temelleri"
+ },
+ {
+  "code": "bilisim",
+  "name": "Bilişim Teknolojileri"
+ },
+ {
+  "code": "muzik-okullari-bireysel-ses-egitimi",
+  "name": "Bireysel Ses Eğitimi"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-baglama-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Bağlama Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-flut-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Flüt Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-gitar-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Gitar Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-kanun-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Kanun Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-kaval-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Kaval Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-keman-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Keman Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-ney-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Ney Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-piyano-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Piyano Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-ud-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Ud Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-viyola-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Viyola Modülü"
+ },
+ {
+  "code": "muzik-okullari-bireysel-calgi-egitimi-viyolonsel-modulu",
+  "name": "Bireysel Çalgı Eğitimi-Viyolonsel Modülü"
+ },
+ {
+  "code": "biyoloji",
+  "name": "Biyoloji"
+ },
+ {
+  "code": "cografya",
+  "name": "Coğrafya"
+ },
+ {
+  "code": "muzik-okullari-calgi-topluluklari",
+  "name": "Çalgı Toplulukları"
+ },
+ {
+  "code": "demokrasi-ve-insan-haklari",
+  "name": "Demokrasi ve İnsan Hakları"
+ },
+ {
+  "code": "dijital-sanatlar",
+  "name": "Dijital Sanatlar"
+ },
+ {
+  "code": "din",
+  "name": "Din Kültürü ve Ahlak Bilgisi"
+ },
+ {
+  "code": "dusunme-egitimi",
+  "name": "Düşünme Eğitimi"
+ },
+ {
+  "code": "felsefe",
+  "name": "Felsefe"
+ },
+ {
+  "code": "fen",
+  "name": "Fen Bilimleri"
+ },
+ {
+  "code": "fizik",
+  "name": "Fizik"
+ },
+ {
+  "code": "geleneksel-sanatlar",
+  "name": "Geleneksel Sanatlar"
+ },
+ {
+  "code": "gorgu-kurallari-ve-nezaket",
+  "name": "Görgü Kuralları ve Nezaket"
+ },
+ {
+  "code": "gorsel-sanatlar",
+  "name": "Görsel Sanatlar"
+ },
+ {
+  "code": "halk-oyunlari",
+  "name": "Halk Oyunları"
+ },
+ {
+  "code": "hayat-bilgisi",
+  "name": "Hayat Bilgisi"
+ },
+ {
+  "code": "hukuk-ve-adalet",
+  "name": "Hukuk ve Adalet"
+ },
+ {
+  "code": "spor-kapsamli-spor-egitimi",
+  "name": "Kapsamlı Spor Eğitimi"
+ },
+ {
+  "code": "kimya",
+  "name": "Kimya"
+ },
+ {
+  "code": "muzik-okullari-koro-repertuvar",
+  "name": "Koro ve Repertuvar"
+ },
+ {
+  "code": "kultur-ve-medeniyetimize-yon-verenler",
+  "name": "Kültür ve Medeniyetimize Yön Verenler"
+ },
+ {
+  "code": "mantik",
+  "name": "Mantık"
+ },
+ {
+  "code": "masal-ve-destanlarimiz",
+  "name": "Masal ve Destanlarımız"
+ },
+ {
+  "code": "matematik",
+  "name": "Matematik"
+ },
+ {
+  "code": "matematik-uygulamalari",
+  "name": "Matematik Uygulamaları"
+ },
+ {
+  "code": "matematik-ve-bilim-uygulamalari",
+  "name": "Matematik ve Bilim Uygulamaları"
+ },
+ {
+  "code": "medya-okuryazarligi",
+  "name": "Medya Okuryazarlığı"
+ },
+ {
+  "code": "muzik-okullari-muzik-tarihi",
+  "name": "Müzik Tarihi"
+ },
+ {
+  "code": "muzik",
+  "name": "Müzik"
+ },
+ {
+  "code": "muzik-okullari-muzik-kulturu",
+  "name": "Müzik Kültürü"
+ },
+ {
+  "code": "muzik-okullari-muziksel-isitme-okuma-yazma",
+  "name": "Müziksel İşitme, Okuma ve Yazma"
+ },
+ {
+  "code": "okul-temelli-sosyal-sorumluluk-calismalari",
+  "name": "Okul Temelli Sosyal Sorumluluk Çalışmaları"
+ },
+ {
+  "code": "okul-oncesi",
+  "name": "Okul Öncesi"
+ },
+ {
+  "code": "okuma-becerileri",
+  "name": "Okuma Becerileri"
+ },
+ {
+  "code": "oyun-ve-oyun-etkinlikleri-drama",
+  "name": "Oyun ve Oyun Etkinlikleri (Drama)"
+ },
+ {
+  "code": "oyun-ve-oyun-etkinlikleri-geleneksel-oyunlar",
+  "name": "Oyun ve Oyun Etkinlikleri (Geleneksel Oyunlar)"
+ },
+ {
+  "code": "oyun-ve-oyun-etkinlikleri-satranc",
+  "name": "Oyun ve Oyun Etkinlikleri (Satranç)"
+ },
+ {
+  "code": "oyun-ve-oyun-etkinlikleri-zeka-oyunlari",
+  "name": "Oyun ve Oyun Etkinlikleri (Zekâ Oyunları)"
+ },
+ {
+  "code": "spor-oyun-ve-taktiksel-farkindalik",
+  "name": "Oyun ve Taktiksel Farkındalık"
+ },
+ {
+  "code": "proje-tasarimi-ve-uygulamalari",
+  "name": "Proje Tasarımı ve Uygulamaları"
+ },
+ {
+  "code": "psikoloji",
+  "name": "Psikoloji"
+ },
+ {
+  "code": "ritim-egitimi-ve-halk-oyunlari",
+  "name": "Ritim Eğitimi ve Halk Oyunları"
+ },
+ {
+  "code": "robotik-kodlama",
+  "name": "Robotik Kodlama"
+ },
+ {
+  "code": "saglik-bilgisi-ve-trafik-kulturu",
+  "name": "Sağlık Bilgisi ve Trafik Kültürü"
+ },
+ {
+  "code": "secmeli-muzik-baglama",
+  "name": "Seçmeli Müzik (Bağlama)"
+ },
+ {
+  "code": "secmeli-muzik-genel-muzik-egitimi",
+  "name": "Seçmeli Müzik (Genel Müzik Eğitimi)"
+ },
+ {
+  "code": "secmeli-muzik-gitar-egitimi",
+  "name": "Seçmeli Müzik (Gitar)"
+ },
+ {
+  "code": "secmeli-muzik-keman-egitimi",
+  "name": "Seçmeli Müzik (Keman)"
+ },
+ {
+  "code": "secmeli-muzik-piyano-egitimi",
+  "name": "Seçmeli Müzik (Piyano)"
+ },
+ {
+  "code": "secmeli-muzik-turk-halk-muzigi-koro-egitimi",
+  "name": "Seçmeli Müzik (Türk Halk Müziği Koro)"
+ },
+ {
+  "code": "secmeli-muzik-ud-egitimi",
+  "name": "Seçmeli Müzik (Ud)"
+ },
+ {
+  "code": "sosyal",
+  "name": "Sosyal Bilgiler"
+ },
+ {
+  "code": "sosyal-bilim-calismalari",
+  "name": "Sosyal Bilim Çalışmaları"
+ },
+ {
+  "code": "sosyoloji",
+  "name": "Sosyoloji"
+ },
+ {
+  "code": "spor-ve-fiziki-etkinlikler",
+  "name": "Spor ve Fiziki Etkinlikler"
+ },
+ {
+  "code": "inkilap",
+  "name": "T.C. İnkılap Tarihi ve Atatürkçülük"
+ },
+ {
+  "code": "tarih",
+  "name": "Tarih"
+ },
+ {
+  "code": "teknoloji-tasarim",
+  "name": "Teknoloji ve Tasarım"
+ },
+ {
+  "code": "temel-matematik",
+  "name": "Temel Matematik"
+ },
+ {
+  "code": "temel-yasam-becerileri",
+  "name": "Temel Yaşam Becerileri"
+ },
+ {
+  "code": "trafik-guvenligi",
+  "name": "Trafik Güvenliği"
+ },
+ {
+  "code": "muzik-okullari-turk-muzigi-teori-uygulamasi",
+  "name": "Türk Müziği Teori ve Uygulaması"
+ },
+ {
+  "code": "turk-sosyal-hayatinda-aile",
+  "name": "Türk Sosyal Hayatında Aile"
+ },
+ {
+  "code": "turk-dili-edebiyat",
+  "name": "Türk Dili ve Edebiyatı"
+ },
+ {
+  "code": "turk-kultur-ve-medeniyet-tarihi",
+  "name": "Türk Kültür ve Medeniyet Tarihi"
+ },
+ {
+  "code": "turkce",
+  "name": "Türkçe"
+ },
+ {
+  "code": "yapay-zeka-uygulamalari",
+  "name": "Yapay Zekâ Uygulamaları"
+ },
+ {
+  "code": "yazarlik-ve-yazma-becerileri",
+  "name": "Yazarlık ve Yazma Becerileri"
+ },
+ {
+  "code": "yasayan-dil-ve-lehceler-abazaca",
+  "name": "Yaşayan Dil ve Lehçeler (Abazaca)"
+ },
+ {
+  "code": "yasayan-dil-ve-lehceler-adigece",
+  "name": "Yaşayan Dil ve Lehçeler (Adigece)"
+ },
+ {
+  "code": "yasayan-dil-ve-lehceler-arnavutca",
+  "name": "Yaşayan Dil ve Lehçeler (Arnavutça)"
+ },
+ {
+  "code": "yasayan-dil-ve-lehceler-kurmancca",
+  "name": "Yaşayan Dil ve Lehçeler (Kurmancca)"
+ },
+ {
+  "code": "yasayan-dil-ve-lehceler-lazca",
+  "name": "Yaşayan Dil ve Lehçeler (Lazca)"
+ },
+ {
+  "code": "yasayan-dil-ve-lehceler-zazaca",
+  "name": "Yaşayan Dil ve Lehçeler (Zazaca)"
+ },
+ {
+  "code": "cagdas-turk-ve-dunya-tarihi",
+  "name": "Çağdaş Türk ve Dünya Tarihi"
+ },
+ {
+  "code": "cevre-egitimi-ve-iklim-degisikligi",
+  "name": "Çevre Eğitimi ve İklim Değişikliği"
+ },
+ {
+  "code": "spor-cocuklarda-atletik-performans-uygulamalari",
+  "name": "Çocuklarda Atletik Performans Uygulamaları"
+ },
+ {
+  "code": "coklu-dil-almanca",
+  "name": "Çoklu Yabancı Dil Eğitim Modeli Almanca"
+ },
+ {
+  "code": "coklu-dil-ingilizce",
+  "name": "Çoklu Yabancı Dil Eğitim Modeli İngilizce"
+ },
+ {
+  "code": "iklim-cevre-ve-yenilikci-cozumler",
+  "name": "İklim, Çevre ve Yenilikçi Çözümler"
+ },
+ {
+  "code": "ilkokullarda-yetistirme-programi-iyep",
+  "name": "İlkokullarda Yetiştirme Programı (İYEP)"
+ },
+ {
+  "code": "ingilizce",
+  "name": "İngilizce"
+ },
+ {
+  "code": "insan-haklari-vatandaslik-demokrasi",
+  "name": "İnsan Hakları, Vatandaşlık ve Demokrasi"
+ },
+ {
+  "code": "islam-bilim-tarihi",
+  "name": "İslam Bilim Tarihi"
+ },
+ {
+  "code": "sehrimiz",
+  "name": "Şehrimiz"
+ }
+]

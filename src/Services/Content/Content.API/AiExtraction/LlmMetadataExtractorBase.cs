@@ -20,7 +20,7 @@ TAM UYAN tek bir JSON nesnesi döndür. Açıklama, markdown veya başka metin E
 {
   "title": string | null,                // Kısa, açıklayıcı içerik başlığı (en fazla 120 karakter)
   "description": string | null,          // 1-3 cümlelik özet (en fazla 400 karakter)
-  "subject": string | null,              // "Matematik", "Türkçe", "Fen Bilimleri", "Sosyal Bilgiler", "İngilizce"
+  "subject": string | null,              // Kullanıcı mesajındaki "Geçerli dersler" listesinden birebir bir ad
   "gradeLevel": integer | null,          // 1-12 arası sınıf seviyesi
   "durationMinutes": integer | null,     // Tahmini etkinlik süresi (1-120)
   "difficulty": "Easy" | "Medium" | "Hard" | null,
@@ -29,7 +29,9 @@ TAM UYAN tek bir JSON nesnesi döndür. Açıklama, markdown veya başka metin E
 }
 
 Kurallar:
-- subject alanını seçerken kullanıcı mesajındaki "Geçerli dersler" listesinden EN İYİ eşleşeni kullan.
+- subject alanını seçerken kullanıcı mesajındaki "Geçerli dersler" listesinden EN İYİ eşleşeni, listede
+  yazıldığı gibi kullan (ör. robotik/kodlama içeriği için "Robotik Kodlama", satranç için "Oyun ve Oyun
+  Etkinlikleri (Satranç)"). Seçmeli dersler için gradeLevel'i içeriğin hedeflediği sınıf olarak ver.
 - Tüm metinler Türkçe ve düzgün dilbilgisiyle yazılmalı.
 - Hiçbir alan için "bilinmiyor" yazma; emin değilsen null bırak.
 """;
@@ -72,7 +74,9 @@ Kurallar:
     public async Task<AiExtractedMetadataDto> ExtractAsync(string sampledText, CancellationToken ct)
     {
         // Aşama 1: draft metadata (subject/grade dahil; kazanım hariç)
-        var draftJson = await CallLlmAsync(DraftSystemPrompt, BuildDraftUserPrompt(sampledText), ct);
+        var subjects = await _catalog.GetSubjectNamesAsync(ct);
+        if (subjects is null || subjects.Count == 0) subjects = DefaultSubjects;
+        var draftJson = await CallLlmAsync(DraftSystemPrompt, BuildDraftUserPrompt(sampledText, subjects), ct);
         DraftFields draft;
         try { draft = ParseDraft(draftJson); }
         catch (JsonException ex)
@@ -119,10 +123,14 @@ Kurallar:
             RawOutcomesResponse: outcomesJson);
     }
 
-    private static string BuildDraftUserPrompt(string sampledText)
+    /// <summary>Catalog'a ulaşılamazsa kullanılan ders listesi.</summary>
+    private static readonly IReadOnlyList<string> DefaultSubjects =
+        ["Matematik", "Türkçe", "Fen Bilimleri", "Sosyal Bilgiler", "İngilizce"];
+
+    private static string BuildDraftUserPrompt(string sampledText, IReadOnlyList<string> subjects)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Geçerli dersler: Matematik, Türkçe, Fen Bilimleri, Sosyal Bilgiler, İngilizce");
+        sb.Append("Geçerli dersler: ").AppendJoin(", ", subjects).AppendLine();
         sb.AppendLine();
         sb.AppendLine("İçerik metni örneği:");
         sb.AppendLine("---");

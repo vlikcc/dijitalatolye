@@ -99,8 +99,11 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
 
               <section class="card pad step"><h2><span class="num">1</span>Sınıflandırma Bilgileri</h2><p class="muted">İçeriğinizi en iyi tanımlayan bilgileri seçin.</p>
                 <div class="fld"><span>Dersler <b class="req">*</b> @if (badgeLabel('subjects'); as b) { <span [class]="badgeClass('subjects')">{{ b }}</span> }</span>
+                  @if (selectedGradeLevels().length === 0 && catalogSubjects().length > 12) {
+                    <p class="hint">Sınıf seviyesi seçtiğinizde yalnızca o sınıflarda okutulan dersler listelenir.</p>
+                  }
                   <div class="tags">
-                    @for (s of catalogSubjects(); track s) {
+                    @for (s of visibleSubjects(); track s) {
                       <button type="button" class="tag" [class.tg-purple]="selectedSubjects().includes(s)" [class.tg-gray]="!selectedSubjects().includes(s)"
                         [attr.aria-pressed]="selectedSubjects().includes(s)" (click)="toggleSubject(s); markManual('subjects')">{{ s }}</button>
                     }
@@ -198,6 +201,8 @@ export class UploadComponent {
 
   // Dersler Catalog'tan yüklenir; yüklenene kadar (ve hata halinde) makul bir fallback gösterilir.
   readonly catalogSubjects = signal<string[]>(['Matematik', 'Türkçe', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce']);
+  /** Ders adı → kazanımı olan sınıf seviyeleri (Catalog /subjects). Bilinmeyen dersler süzülmez. */
+  private readonly subjectGrades = signal<Record<string, number[]>>({});
   readonly selectedSubjects = signal<string[]>([]);
   readonly selectedGradeLevels = signal<number[]>([]);
   readonly grades = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -235,6 +240,19 @@ export class UploadComponent {
   readonly outcomesLoading = signal(false);
   readonly outcomeCatalogExpanded = signal(false);
 
+  /** Seçili sınıflarda okutulan dersler (+ zaten seçilmiş olanlar); sınıf seçilmediyse tümü. */
+  readonly visibleSubjects = computed(() => {
+    const grades = this.selectedGradeLevels();
+    const all = this.catalogSubjects();
+    if (!grades.length) return all;
+    const selected = this.selectedSubjects();
+    const byName = this.subjectGrades();
+    return all.filter((name) => {
+      const levels = byName[name];
+      return selected.includes(name) || !levels?.length || levels.some((g) => grades.includes(g));
+    });
+  });
+
   readonly canBrowseOutcomes = computed(() =>
     this.selectedSubjects().length > 0 && this.selectedGradeLevels().length > 0,
   );
@@ -257,11 +275,13 @@ export class UploadComponent {
   });
 
   constructor() {
-    // Dersleri katalogdan yükle (16 MEB dersi); hata halinde fallback liste kalır.
+    // Dersleri katalogdan yükle (TYMM öğretim programlarındaki tüm dersler); hata halinde fallback liste kalır.
     this.api.get<CatalogSubject[]>('/catalog/subjects').subscribe({
       next: (list) => {
-        const names = (list ?? []).map((s) => s.name).filter(Boolean);
-        if (names.length) this.catalogSubjects.set(names);
+        const subjects = (list ?? []).filter((s) => !!s.name);
+        if (!subjects.length) return;
+        this.catalogSubjects.set(subjects.map((s) => s.name));
+        this.subjectGrades.set(Object.fromEntries(subjects.map((s) => [s.name, s.grades ?? []])));
       },
     });
   }

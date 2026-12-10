@@ -61,6 +61,37 @@ public sealed class DeepSeekMetadataExtractorTests
     }
 
     [Fact]
+    public async Task ExtractAsync_DraftPromptListsCatalogSubjects()
+    {
+        var draftJson = """{"title":"Robot","subject":"Robotik Kodlama","gradeLevel":6,"tags":[],"confidence":0.7}""";
+        var handler = new ScriptedHandler([Ok(draftJson), Ok("""{"outcomeCodes":["RK1.1.1"]}""")]);
+        var catalog = Substitute.For<ICatalogOutcomeProvider>();
+        catalog.GetSubjectNamesAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<string> { "Matematik", "Robotik Kodlama", "Oyun ve Oyun Etkinlikleri (Satranç)" });
+        catalog.GetAsync("Robotik Kodlama", 6, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new List<CatalogOutcomeDto> { new("RK1.1.1", "Robotik sistemlere ilişkin temel kavramları sınıflandırabilme") });
+
+        var result = await NewSut(new HttpClient(handler), catalog).ExtractAsync("robot kodlama", CancellationToken.None);
+
+        handler.Bodies[0].Should().Contain("Geçerli dersler: Matematik, Robotik Kodlama, Oyun ve Oyun Etkinlikleri (Satranç)");
+        result.Subject.Should().Be("Robotik Kodlama");
+        result.OutcomeCodes.Should().Equal("RK1.1.1");
+    }
+
+    [Fact]
+    public async Task ExtractAsync_FallsBackToDefaultSubjectsWhenCatalogHasNone()
+    {
+        var draftJson = """{"title":"X","subject":null,"gradeLevel":null,"tags":[],"confidence":0.1}""";
+        var handler = new ScriptedHandler([Ok(draftJson)]);
+        var catalog = Substitute.For<ICatalogOutcomeProvider>();
+        catalog.GetSubjectNamesAsync(Arg.Any<CancellationToken>()).Returns(new List<string>());
+
+        await NewSut(new HttpClient(handler), catalog).ExtractAsync("metin", CancellationToken.None);
+
+        handler.Bodies[0].Should().Contain("Geçerli dersler: Matematik, Türkçe, Fen Bilimleri, Sosyal Bilgiler, İngilizce");
+    }
+
+    [Fact]
     public async Task ExtractAsync_SkipsOutcomeCallWhenSubjectAndGradeAreNull()
     {
         var draftJson = """{"title":"X","subject":null,"gradeLevel":null,"tags":[],"confidence":0.1}""";
@@ -167,11 +198,14 @@ public sealed class DeepSeekMetadataExtractorTests
     {
         private readonly Queue<HttpResponseMessage> _queue;
         public int CallCount { get; private set; }
+        public List<string> Bodies { get; } = [];
         public ScriptedHandler(IEnumerable<HttpResponseMessage> responses) => _queue = new Queue<HttpResponseMessage>(responses);
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             CallCount++;
+            Bodies.Add(System.Text.RegularExpressions.Regex.Unescape(
+                request.Content?.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult() ?? ""));
             if (_queue.Count == 0)
             {
                 throw new InvalidOperationException($"Beklenenden fazla HTTP çağrısı (#{CallCount}).");

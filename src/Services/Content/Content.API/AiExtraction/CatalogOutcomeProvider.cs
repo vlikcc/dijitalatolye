@@ -9,12 +9,18 @@ namespace DijitalAtolye.Content.API.AiExtraction;
 public interface ICatalogOutcomeProvider
 {
     Task<IReadOnlyList<CatalogOutcomeDto>> GetAsync(string? subject, int? grade, int limit, CancellationToken ct);
+
+    /// <summary>Katalogdaki ders adları (LLM'in "subject" alanında seçebileceği değerler).</summary>
+    Task<IReadOnlyList<string>> GetSubjectNamesAsync(CancellationToken ct);
 }
 
 public sealed class CatalogOutcomeProvider : ICatalogOutcomeProvider
 {
     private readonly HttpClient _http;
     private readonly ILogger<CatalogOutcomeProvider> _logger;
+
+    private static readonly TimeSpan SubjectCacheTtl = TimeSpan.FromMinutes(10);
+    private static (DateTime FetchedAtUtc, IReadOnlyList<string> Names)? _subjectCache;
 
     public CatalogOutcomeProvider(HttpClient http, ILogger<CatalogOutcomeProvider> logger)
     {
@@ -40,4 +46,25 @@ public sealed class CatalogOutcomeProvider : ICatalogOutcomeProvider
             return Array.Empty<CatalogOutcomeDto>();
         }
     }
+
+    public async Task<IReadOnlyList<string>> GetSubjectNamesAsync(CancellationToken ct)
+    {
+        if (_subjectCache is { } cached && DateTime.UtcNow - cached.FetchedAtUtc < SubjectCacheTtl)
+            return cached.Names;
+        try
+        {
+            var items = await _http.GetFromJsonAsync<List<CatalogSubjectDto>>("/catalog/subjects", ct) ?? [];
+            var names = items.Select(s => s.Name).Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (names.Count > 0) _subjectCache = (DateTime.UtcNow, names);
+            return names;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Catalog ders listesi alınamadı; varsayılan liste ile devam.");
+            return _subjectCache?.Names ?? Array.Empty<string>();
+        }
+    }
+
+    private sealed record CatalogSubjectDto(string Name);
 }

@@ -44,21 +44,30 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Databas
     await db.MigrateDatabaseAsync(CatalogLegacySchema.UpgradeAsync);
     await CatalogSeeder.SeedAsync(db);
 
-    // MEB kazanım setini Excel'den üretilmiş bundled JSON'dan içe aktar (idempotent).
-    // Guard: katalog zaten doluysa her boot'ta ~3700 sorgu yapma.
+    // MEB kazanım setini bundled JSON'dan içe aktar (idempotent). Kaynak: MEB Excel dosyaları +
+    // tymm.meb.gov.tr öğretim programları (scripts/import-kazanimlar). Guard: katalog zaten doluysa atla.
     var seedFile = Path.Combine(app.Environment.ContentRootPath, "Seed", "meb-outcomes.json");
+    var subjectsFile = Path.Combine(app.Environment.ContentRootPath, "Seed", "meb-subjects.json");
     if (File.Exists(seedFile))
     {
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CatalogImport");
         try
         {
+            var importer = scope.ServiceProvider.GetRequiredService<MebCatalogImporter>();
+            if (File.Exists(subjectsFile))
+            {
+                var subjectRows = JsonSerializer.Deserialize<List<MebSubjectRow>>(
+                    await File.ReadAllTextAsync(subjectsFile), new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+                var addedSubjects = await importer.EnsureSubjectsAsync(subjectRows, CancellationToken.None);
+                if (addedSubjects > 0) logger.LogInformation("MEB import: {Added} ders eklendi.", addedSubjects);
+            }
+
             var json = await File.ReadAllTextAsync(seedFile);
-            var rows = JsonSerializer.Deserialize<List<DijitalAtolye.Catalog.API.Import.MebImportRow>>(
+            var rows = JsonSerializer.Deserialize<List<MebImportRow>>(
                 json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
             var existing = await db.Outcomes.CountAsync();
             if (rows.Count > 0 && existing < rows.Count)
             {
-                var importer = scope.ServiceProvider.GetRequiredService<DijitalAtolye.Catalog.API.Import.MebCatalogImporter>();
                 var result = await importer.ImportAsync(rows, CancellationToken.None);
                 logger.LogInformation("MEB import: {Imported}/{Total} kazanım eklendi (mevcut: {Existing}).",
                     result.Imported, result.TotalRows, existing);
@@ -67,6 +76,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Databas
             {
                 logger.LogInformation("MEB import atlandı (mevcut outcome: {Existing}, dosya: {Rows}).", existing, rows.Count);
             }
+            await importer.FixGradeNamesAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {

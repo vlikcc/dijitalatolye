@@ -10,8 +10,21 @@ namespace DijitalAtolye.Catalog.API.Endpoints;
 
 public static class CatalogEndpoints
 {
-    private const string OutcomeTreeCacheKey = "catalog:outcome-tree:v1";
+    private const string OutcomeTreeCacheKey = "catalog:outcome-tree:v2";
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(15);
+
+    /// <summary>Bir sınıf seviyesi için bakılacak Grade.Id'ler: kendisi + kapsandığı seçmeli program "sınıfı".</summary>
+    private static async Task<List<int>> GradeIdsForLevelAsync(CatalogDbContext db, int grade, CancellationToken ct)
+    {
+        var ids = new List<int> { grade };
+        var electiveCode = GradeScopes.ElectiveCodeFor(grade);
+        if (electiveCode is not null)
+        {
+            ids.AddRange(await db.Grades.AsNoTracking()
+                .Where(g => g.Code == electiveCode).Select(g => g.Id).ToListAsync(ct));
+        }
+        return ids;
+    }
 
     public static IEndpointRouteBuilder MapCatalogEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -20,14 +33,39 @@ public static class CatalogEndpoints
         catalog.MapGet("/grades", async (CatalogDbContext db, CancellationToken ct) =>
             await db.Grades.AsNoTracking().OrderBy(g => g.Id).ToListAsync(ct));
 
+        // grades: dersin kazanımı bulunan 1-12 sınıf seviyeleri (seçmeli programlar 5-8 / 9-12'ye açılır);
+        // yükleme ekranı ders listesini seçilen sınıfa göre süzmek için kullanır.
         catalog.MapGet("/subjects", async (CatalogDbContext db, CancellationToken ct) =>
-            await db.Subjects.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct));
+        {
+            var subjects = await db.Subjects.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
+            var grades = await db.Grades.AsNoTracking().ToDictionaryAsync(g => g.Id, ct);
+            var pairs = await db.Units.AsNoTracking()
+                .Where(u => db.Outcomes.Any(o => o.UnitId == u.Id))
+                .Select(u => new { u.SubjectId, u.GradeId })
+                .Distinct()
+                .ToListAsync(ct);
+            var levels = pairs
+                .GroupBy(p => p.SubjectId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.SelectMany(p => grades.TryGetValue(p.GradeId, out var gr) ? GradeScopes.LevelsOf(gr) : [])
+                        .Distinct().Order().ToArray());
+            return subjects.Select(s => new
+            {
+                s.Id,
+                s.Code,
+                s.Name,
+                s.IconUrl,
+                Grades = levels.GetValueOrDefault(s.Id, []),
+            });
+        });
 
         catalog.MapGet("/categories", async (CatalogDbContext db, CancellationToken ct) =>
             await db.Categories.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct));
 
         // İsim/sınıf numarasıyla filtreli düz kazanım listesi (AI metadata extraction için).
-        // subject: Subject.Code veya Subject.Name (case-insensitive). grade: Grade.Id (1-12).
+        // subject: Subject.Code veya Subject.Name (case-insensitive). grade: Grade.Id (1-12); 5-8 ve 9-12
+        // sorguları o kademenin seçmeli ders kazanımlarını da içerir.
         // search: kod veya açıklamada kısmi eşleşme (case-insensitive).
         catalog.MapGet("/outcomes", async (
             [FromQuery] string? subject,
@@ -42,7 +80,8 @@ public static class CatalogEndpoints
             var unitsQuery = db.Units.AsNoTracking().AsQueryable();
             if (grade is not null)
             {
-                unitsQuery = unitsQuery.Where(u => u.GradeId == grade.Value);
+                var gradeIds = await GradeIdsForLevelAsync(db, grade.Value, ct);
+                unitsQuery = unitsQuery.Where(u => gradeIds.Contains(u.GradeId));
             }
             if (!string.IsNullOrWhiteSpace(subject))
             {
@@ -105,7 +144,10 @@ public static class CatalogEndpoints
             var query = db.Units.AsNoTracking()
                 .Where(u => u.SubjectId == subjectId);
             if (gradeId is not null)
-                query = query.Where(u => u.GradeId == gradeId);
+            {
+                var gradeIds = await GradeIdsForLevelAsync(db, gradeId.Value, ct);
+                query = query.Where(u => gradeIds.Contains(u.GradeId));
+            }
 
             var unitIds = await query.Select(u => u.Id).ToListAsync(ct);
             var outcomes = await db.Outcomes.AsNoTracking()
