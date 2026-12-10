@@ -124,7 +124,7 @@ Türkiye'de öğretmenlerin geliştirdiği yüzlerce HTML5 oyunu, simülasyon ve
 
 ### 6.2 İçerik Yükleme ve Yönetimi
 - Yükleme türleri: Tek HTML dosyası, ZIP arşivi (HTML + CSS + JS + asset).
-- Maksimum dosya boyutu: 50 MB (yapılandırılabilir).
+- Maksimum dosya boyutu: ZIP arşivi 500 MB, tek HTML dosyası 50 MB (yapılandırılabilir).
 - Otomatik kontroller (yükleme sırasında):
   - Dosya türü beyaz listesi (.html, .css, .js, .png, .jpg, .svg, .json, .mp3, .mp4, .woff)
   - Antivirüs taraması (ClamAV)

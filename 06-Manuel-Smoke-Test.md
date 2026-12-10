@@ -65,7 +65,8 @@ Açık olmasını beklediğimiz portlar:
 
 **Hata senaryoları:**
 - PDF dosya sürükle → "Sadece .zip, .html veya .htm yüklenebilir."
-- 60 MB ZIP → "Dosya 50 MB sınırını aşıyor."
+- 510 MB ZIP → "Dosya 500 MB sınırını aşıyor."
+- 60 MB tek HTML → "Dosya 50 MB sınırını aşıyor."
 - DeepSeek API key yanlış → form yine açılır ama tüm alanlar boş, sadece `metadata.title` manifest'ten gelir, console'da error log
 
 ## 4) Editor Akışı (10 dk)

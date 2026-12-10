@@ -3,19 +3,23 @@ using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.Outbox;
 using DijitalAtolye.BuildingBlocks.Common;
 using DijitalAtolye.BuildingBlocks.WebHostExtensions;
+using DijitalAtolye.Content.API.Bundles;
 using DijitalAtolye.Content.API.Consumers;
 using DijitalAtolye.Content.API.Endpoints;
 using DijitalAtolye.Content.API.Persistence;
 using DijitalAtolye.Content.API.Studio;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Minio;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddDijitalAtolyeServiceDefaults("content");
-// İçerik paketleri 50 MB'a kadar (BundleValidator); Kestrel varsayılanı 30 MB olduğu için multipart payıyla 60 MB.
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 60L * 1024 * 1024);
+// ZIP paketleri 500 MB'a kadar (BundleLimits). Kestrel varsayılanı ~28.6 MB, multipart varsayılanı 128 MB;
+// ikisi de multipart payıyla birlikte BundleLimits.MaxRequestBytes'a çıkarılır.
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = BundleLimits.MaxRequestBytes);
+builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = BundleLimits.MaxRequestBytes);
 
 builder.Services.AddDbContext<ContentDbContext>(opt =>
     opt.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")

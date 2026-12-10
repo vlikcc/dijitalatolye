@@ -339,7 +339,6 @@ public static class StudioEndpoints
             ContentDbContext db,
             IOutboxWriter outbox,
             IMinioClient minio,
-            [FromServices] BundleValidator validator,
             CancellationToken ct) =>
         {
             if (current.UserId is null) return Results.Unauthorized();
@@ -360,7 +359,7 @@ public static class StudioEndpoints
 
             var upload = await ContentEndpoints.StoreBundleBytesAsync(
                 Encoding.UTF8.GetBytes(turn.Html), "index.html", "text/html; charset=utf-8",
-                current.UserId.Value, minio, validator, ct);
+                current.UserId.Value, minio, ct);
             if (upload.Error is not null) return upload.Error;
 
             var content = new Domain.Content

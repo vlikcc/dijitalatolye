@@ -12,8 +12,11 @@ using Minio.DataModel.Args;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddDijitalAtolyeServiceDefaults("storage");
-// İçerik paketleri 50 MB'a kadar (BundleValidator); Kestrel varsayılanı 30 MB olduğu için multipart payıyla 60 MB.
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 60L * 1024 * 1024);
+// İçerik paketleri 500 MB'a kadar (Content.API BundleLimits); Kestrel (~28.6 MB) ve multipart (128 MB)
+// varsayılanları multipart payıyla 516 MB'a çıkarılır.
+const long maxRequestBytes = 516L * 1024 * 1024;
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = maxRequestBytes);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = maxRequestBytes);
 
 var minioOpts = builder.Configuration.GetSection("Minio").Get<MinioOptions>()
     ?? throw new InvalidOperationException("Minio configuration missing.");

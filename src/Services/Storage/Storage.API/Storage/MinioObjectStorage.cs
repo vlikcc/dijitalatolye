@@ -71,15 +71,33 @@ public sealed class MinioObjectStorage : IObjectStorage
         await _internal.RemoveObjectAsync(new RemoveObjectArgs().WithBucket(bucket).WithObject(key), ct);
     }
 
+    /// <summary>
+    /// Nesneyi kapatılınca silinen geçici dosyaya indirir: içerik paketleri 500 MB'a kadar çıkabildiği için
+    /// belleğe alınmaz. Dönen akış aranabilirdir; çağıran dispose etmelidir.
+    /// </summary>
     public async Task<Stream> GetAsync(string bucket, string key, CancellationToken ct = default)
     {
-        var ms = new MemoryStream();
-        await _internal.GetObjectAsync(new GetObjectArgs()
-            .WithBucket(bucket)
-            .WithObject(key)
-            .WithCallbackStream(s => s.CopyTo(ms)), ct);
-        ms.Position = 0;
-        return ms;
+        var file = new FileStream(
+            Path.Combine(Path.GetTempPath(), $"da-object-{Guid.NewGuid():N}.tmp"),
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            bufferSize: 81920,
+            FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        try
+        {
+            await _internal.GetObjectAsync(new GetObjectArgs()
+                .WithBucket(bucket)
+                .WithObject(key)
+                .WithCallbackStream(async (stream, token) => await stream.CopyToAsync(file, token)), ct);
+            file.Position = 0;
+            return file;
+        }
+        catch
+        {
+            await file.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task PutAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct = default)

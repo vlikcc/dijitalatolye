@@ -43,10 +43,10 @@ public sealed class ModerationPipeline
     {
         // 1) ZIP'i indir
         var bucket = _config["Storage:ContentBucket"] ?? "dijitalatolye-content";
-        var zipBytes = await DownloadObjectAsync(bucket, submitted.StorageKey, ct);
+        await using var bundle = await DownloadObjectAsync(bucket, submitted.StorageKey, ct);
 
         // 2) Manifest entry HTML + JS dosyalarını çıkar
-        var (entryHtml, jsFiles) = ExtractEntry(zipBytes, submitted.ManifestEntry);
+        var (entryHtml, jsFiles) = ExtractEntry(bundle, submitted.ManifestEntry);
 
         // 3) Statik analiz
         var staticReport = await _analyzer.AnalyzeAsync(entryHtml, jsFiles, ct);
@@ -113,25 +113,47 @@ public sealed class ModerationPipeline
         return (evt, report);
     }
 
-    private async Task<byte[]> DownloadObjectAsync(string bucket, string key, CancellationToken ct)
+    /// <summary>
+    /// Paketi kapatılınca silinen geçici dosyaya indirir: ZIP paketleri 500 MB'a kadar çıkabildiği için belleğe alınmaz.
+    /// </summary>
+    private async Task<FileStream> DownloadObjectAsync(string bucket, string key, CancellationToken ct)
     {
-        using var ms = new MemoryStream();
-        await _minio.GetObjectAsync(new GetObjectArgs()
-            .WithBucket(bucket)
-            .WithObject(key)
-            .WithCallbackStream(s => s.CopyTo(ms)), ct);
-        return ms.ToArray();
+        var file = new FileStream(
+            Path.Combine(Path.GetTempPath(), $"da-moderation-{Guid.NewGuid():N}.tmp"),
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            bufferSize: 81920,
+            FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        try
+        {
+            await _minio.GetObjectAsync(new GetObjectArgs()
+                .WithBucket(bucket)
+                .WithObject(key)
+                .WithCallbackStream(async (stream, token) => await stream.CopyToAsync(file, token)), ct);
+            file.Position = 0;
+            return file;
+        }
+        catch
+        {
+            await file.DisposeAsync();
+            throw;
+        }
     }
 
-    private static (string EntryHtml, IReadOnlyDictionary<string, string> JsFiles) ExtractEntry(byte[] zipBytes, string entryName)
+    private static (string EntryHtml, IReadOnlyDictionary<string, string> JsFiles) ExtractEntry(Stream bundle, string entryName)
     {
         // Tek HTML upload fallback: ZIP imzası ("PK\x03\x04") yoksa içeriği doğrudan HTML kabul et.
-        if (zipBytes.Length < 4 || !(zipBytes[0] == 0x50 && zipBytes[1] == 0x4B && zipBytes[2] == 0x03 && zipBytes[3] == 0x04))
+        Span<byte> signature = stackalloc byte[4];
+        bundle.Position = 0;
+        var read = bundle.ReadAtLeast(signature, signature.Length, throwOnEndOfStream: false);
+        bundle.Position = 0;
+        if (read < 4 || !(signature[0] == 0x50 && signature[1] == 0x4B && signature[2] == 0x03 && signature[3] == 0x04))
         {
-            return (Encoding.UTF8.GetString(zipBytes), new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+            using var reader = new StreamReader(bundle, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+            return (reader.ReadToEnd(), new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
         }
-        using var ms = new MemoryStream(zipBytes);
-        using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
+        using var zip = new ZipArchive(bundle, ZipArchiveMode.Read, leaveOpen: true);
         var entryHtml = string.Empty;
         var entry = zip.GetEntry(entryName)
             ?? zip.Entries.FirstOrDefault(e => e.FullName.EndsWith(entryName, StringComparison.OrdinalIgnoreCase));

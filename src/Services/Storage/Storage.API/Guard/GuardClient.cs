@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
@@ -56,10 +55,17 @@ public sealed class GuardClient : IGuardClient
             throw new InvalidOperationException("Guard:SourceId yapılandırılmamış.");
         }
 
-        // Multipart body'sini bellekte oluşturuyoruz çünkü HMAC imzasını body byte'ları üzerinden almamız gerek.
-        // 256 MB max upload limiti pratik üst sınır (Guard tarafı aynısını uygular).
-        using var bodyStream = new MemoryStream();
-        using (var multipart = new MultipartFormDataContent($"guard-{Guid.NewGuid():N}"))
+        // HMAC imzası body byte'ları üzerinden alındığı için multipart gövdesi önce oluşturulur.
+        // 500 MB'a varan paketler belleğe alınmasın diye gövde, kapatılınca silinen geçici dosyaya yazılır.
+        var boundary = $"guard-{Guid.NewGuid():N}";
+        await using var bodyFile = new FileStream(
+            Path.Combine(Path.GetTempPath(), $"da-guard-{Guid.NewGuid():N}.tmp"),
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            bufferSize: 81920,
+            FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        using (var multipart = new MultipartFormDataContent(boundary))
         {
             multipart.Add(new StringContent(request.SourceContentId), "source_content_id");
             multipart.Add(new StringContent(request.OriginalFileName), "original_filename");
@@ -73,22 +79,23 @@ public sealed class GuardClient : IGuardClient
             fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
             multipart.Add(fileContent, "file", request.OriginalFileName);
 
-            await multipart.CopyToAsync(bodyStream, ct);
+            await multipart.CopyToAsync(bodyFile, ct);
         }
 
-        var bodyBytes = bodyStream.ToArray();
-        var bodyHashHex = _signer.ComputeBodySha256Hex(bodyBytes);
+        bodyFile.Position = 0;
+        var bodyHashHex = await _signer.ComputeBodySha256HexAsync(bodyFile, ct);
+        bodyFile.Position = 0;
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
         var nonce = _signer.NewNonce();
         var signature = _signer.Sign(_options.Secret, "POST", UploadPath, timestamp, nonce, bodyHashHex);
 
         using var http = new HttpRequestMessage(HttpMethod.Post, UploadPath)
         {
-            Content = new ByteArrayContent(bodyBytes),
+            Content = new StreamContent(bodyFile),
         };
-        // Re-derive the boundary from the original multipart header to keep the server-side parser happy.
-        // We rebuilt the body so we can hash + sign it, but the Content-Type with the boundary stays the same.
-        http.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(GetMultipartContentType(bodyBytes));
+        // Gövde yeniden okunduğu için Content-Type'taki boundary, gövdeyi üreten multipart'ınkiyle aynı olmalı.
+        http.Content.Headers.ContentType = MediaTypeHeaderValue.Parse($"multipart/form-data; boundary={boundary}");
+        http.Content.Headers.ContentLength = bodyFile.Length;
         http.Headers.Add("X-Guard-Source", _options.SourceId);
         http.Headers.Add("X-Guard-Timestamp", timestamp);
         http.Headers.Add("X-Guard-Nonce", nonce);
@@ -114,18 +121,6 @@ public sealed class GuardClient : IGuardClient
             parsed.Id, parsed.Status, parsed.FileSize);
 
         return parsed;
-    }
-
-    private static string GetMultipartContentType(byte[] bodyBytes)
-    {
-        // Bilinen multipart prologu: ilk satır "--<boundary>"
-        var firstLine = Encoding.ASCII.GetString(bodyBytes, 0, Math.Min(bodyBytes.Length, 200)).Split('\r')[0];
-        if (firstLine.StartsWith("--"))
-        {
-            var boundary = firstLine[2..];
-            return $"multipart/form-data; boundary={boundary}";
-        }
-        throw new InvalidOperationException("Multipart body boundary tespit edilemedi.");
     }
 
     private static string Truncate(string value, int max)

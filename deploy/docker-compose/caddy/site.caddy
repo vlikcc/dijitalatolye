@@ -25,10 +25,10 @@ header /cdn/* Content-Security-Policy "default-src 'self' data: blob:; script-sr
 
 # API
 handle /api/* {
-	# Icerik paketleri 50 MB'a kadar (Content.API BundleValidator) + multipart payi.
-	# Gateway/content/storage Kestrel limiti de kodda 60 MB (eslesir).
+	# ZIP paketleri 500 MB'a kadar (Content.API BundleLimits) + multipart payi.
+	# Gateway/content/storage Kestrel limiti de kodda 516 MB (eslesir).
 	request_body {
-		max_size 60MB
+		max_size 520MB
 	}
 	reverse_proxy da-gateway:8080 {
 		header_up X-Real-IP {client_ip}

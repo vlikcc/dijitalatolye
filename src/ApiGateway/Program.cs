@@ -6,8 +6,8 @@ using DijitalAtolye.BuildingBlocks.WebHostExtensions;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddDijitalAtolyeServiceDefaults("api-gateway");
-// İçerik paketleri 50 MB'a kadar (BundleValidator); Kestrel varsayılanı 30 MB olduğu için multipart payıyla 60 MB.
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 60L * 1024 * 1024);
+// ZIP paketleri 500 MB'a kadar (Content.API BundleLimits); Kestrel varsayılanı ~28.6 MB olduğu için multipart payıyla 516 MB.
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 516L * 1024 * 1024);
 
 builder.Services.AddDijitalAtolyeJwtAuth(builder.Configuration);
 

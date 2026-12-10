@@ -100,6 +100,33 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(component.uploadError()).toContain('Sadece');
   });
 
+  /** Gerçek bayt ayırmadan büyük dosya taklidi. */
+  function fakeFile(name: string, size: number): File {
+    const f = new File(['x'], name);
+    Object.defineProperty(f, 'size', { value: size });
+    return f;
+  }
+
+  it('500 MB üstü ZIP reddedilir, istek gönderilmez', () => {
+    (component as any).handleFile(fakeFile('oyun.zip', 500 * 1024 * 1024 + 1));
+    expect(component.phase()).toBe('idle');
+    expect(component.uploadError()).toBe('Dosya 500 MB sınırını aşıyor.');
+    http.expectNone(r => r.url.includes('/contents/bundle-upload'));
+  });
+
+  it('500 MB sınırındaki ZIP yüklemeye gönderilir', () => {
+    (component as any).handleFile(fakeFile('oyun.zip', 500 * 1024 * 1024));
+    expect(component.uploadError()).toBeNull();
+    expect(component.phase()).toBe('uploading');
+    http.expectOne(r => r.url.includes('/contents/bundle-upload'));
+  });
+
+  it('tek HTML için sınır 50 MB kalır', () => {
+    (component as any).handleFile(fakeFile('oyun.html', 50 * 1024 * 1024 + 1));
+    expect(component.phase()).toBe('idle');
+    expect(component.uploadError()).toBe('Dosya 50 MB sınırını aşıyor.');
+  });
+
   it('geçerli ZIP: upload → guard poll → metadata → form', fakeAsync(() => {
     const f = new File(['zipbytes'], 'bundle.zip', { type: 'application/zip' });
     (component as any).handleFile(f);

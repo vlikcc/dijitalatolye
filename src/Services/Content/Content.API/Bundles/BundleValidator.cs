@@ -2,13 +2,12 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Minio;
-using Minio.DataModel.Args;
 
 namespace DijitalAtolye.Content.API.Bundles;
 
 /// <summary>
 /// Yüklenen bundle'ın (tek HTML veya ZIP) bytelarını indirir, izinli dosya türleri + manifest.json validasyonu yapar.
-/// PRD §6.2 uyarınca: maks. 50 MB, dosya türü whitelist, manifest zorunlu (entry, title, version).
+/// PRD §6.2 uyarınca: maks. 500 MB ZIP / 50 MB HTML (<see cref="BundleLimits"/>), dosya türü whitelist, manifest zorunlu (entry, title, version).
 /// </summary>
 public sealed class BundleValidator
 {
@@ -22,7 +21,6 @@ public sealed class BundleValidator
         ".txt", ".md",
     };
 
-    private const long MaxBundleBytes = 50L * 1024 * 1024;
     private const string ManifestFileName = "manifest.json";
 
     private readonly IMinioClient _minio;
@@ -34,29 +32,33 @@ public sealed class BundleValidator
 
     public async Task<BundleValidationResult> ValidateAsync(string bucket, string key, string? declaredManifestEntry, CancellationToken ct)
     {
-        await using var ms = new MemoryStream();
-        await _minio.GetObjectAsync(new GetObjectArgs()
-            .WithBucket(bucket)
-            .WithObject(key)
-            .WithCallbackStream(s => s.CopyTo(ms)), ct);
-        ms.Position = 0;
-        if (ms.Length == 0) throw new BundleValidationException("Boş dosya yüklendi.");
-        if (ms.Length > MaxBundleBytes) throw new BundleValidationException($"Dosya boyutu {MaxBundleBytes / 1024 / 1024} MB sınırını aşıyor.");
+        // 500 MB'a varan paketler belleğe alınmaz; geçici dosyaya indirilip oradan okunur.
+        await using var file = await TempBundleFile.DownloadAsync(_minio, bucket, key, ct);
+        return await ValidateAsync(file, key, declaredManifestEntry, ct);
+    }
 
-        var sha = Convert.ToHexString(SHA256.HashData(ms.ToArray())).ToLowerInvariant();
-        ms.Position = 0;
+    /// <summary>Başa sarılmış, aranabilir bir akıştaki paketi doğrular. <paramref name="fileName"/> uzantısı türü belirler.</summary>
+    public static async Task<BundleValidationResult> ValidateAsync(Stream bundle, string fileName, string? declaredManifestEntry, CancellationToken ct)
+    {
+        var length = bundle.Length;
+        if (length == 0) throw new BundleValidationException("Boş dosya yüklendi.");
+        if (length > BundleLimits.MaxBytesFor(fileName)) throw new BundleValidationException(BundleLimits.TooLargeMessage(fileName));
 
-        var ext = Path.GetExtension(key).ToLowerInvariant();
+        bundle.Position = 0;
+        var sha = Convert.ToHexString(await SHA256.HashDataAsync(bundle, ct)).ToLowerInvariant();
+        bundle.Position = 0;
+
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
         if (ext == ".zip")
         {
-            return ValidateZip(ms, declaredManifestEntry, sha, ms.Length);
+            return ValidateZip(bundle, declaredManifestEntry, sha, length);
         }
         if (ext is ".html" or ".htm")
         {
             return new BundleValidationResult(
                 Sha256: sha,
-                SizeBytes: ms.Length,
-                ManifestEntry: Path.GetFileName(key),
+                SizeBytes: length,
+                ManifestEntry: Path.GetFileName(fileName),
                 ManifestJson: null,
                 ManifestTitle: null,
                 ManifestVersion: null,
@@ -82,7 +84,7 @@ public sealed class BundleValidator
             if (IsOsMetadataEntry(entry.FullName, entry.Name)) continue; // macOS __MACOSX/._*, .DS_Store, Thumbs.db vb.
             if (entry.FullName.Contains("..", StringComparison.Ordinal) || entry.FullName.StartsWith('/'))
                 throw new BundleValidationException($"Şüpheli yol: {entry.FullName}");
-            if (entry.Length > MaxBundleBytes)
+            if (entry.Length > BundleLimits.MaxZipBytes)
                 throw new BundleValidationException($"İçerideki dosya boyutu sınır aşıyor: {entry.FullName}");
 
             var ext = Path.GetExtension(entry.Name).ToLowerInvariant();

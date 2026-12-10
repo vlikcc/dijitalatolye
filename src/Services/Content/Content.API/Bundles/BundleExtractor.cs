@@ -41,6 +41,9 @@ public sealed class BundleExtractor
         [".md"] = "text/markdown; charset=utf-8",
     };
 
+    /// <summary>Bu boyutun üstündeki ZIP girdileri yüklenmeden önce bellek yerine geçici dosyada tutulur.</summary>
+    private const long InMemoryEntryLimit = 16L * 1024 * 1024;
+
     private readonly IMinioClient _minio;
     private readonly ILogger<BundleExtractor> _logger;
 
@@ -60,19 +63,15 @@ public sealed class BundleExtractor
     {
         await EnsurePublicBucketAsync(publishedBucket, ct);
 
-        await using var ms = new MemoryStream();
-        await _minio.GetObjectAsync(new GetObjectArgs()
-            .WithBucket(sourceBucket)
-            .WithObject(sourceKey)
-            .WithCallbackStream(s => s.CopyTo(ms)), ct);
-        ms.Position = 0;
+        // 500 MB'a varan paketler belleğe alınmaz; geçici dosyaya indirilip oradan açılır.
+        await using var bundle = await TempBundleFile.DownloadAsync(_minio, sourceBucket, sourceKey, ct);
 
         var ext = Path.GetExtension(sourceKey).ToLowerInvariant();
         if (ext is ".html" or ".htm")
         {
             // Tek dosya: doğrudan index.html olarak yerleştir.
             var key = $"{publishedPrefix}/index.html";
-            await UploadAsync(publishedBucket, key, ms.ToArray(), GetContentType(".html"), ct);
+            await UploadAsync(publishedBucket, key, bundle, bundle.Length, GetContentType(".html"), ct);
             return new ExtractResult(key, 1, CoverKey: null);
         }
         if (ext != ".zip")
@@ -80,8 +79,7 @@ public sealed class BundleExtractor
             throw new InvalidOperationException($"Desteklenmeyen bundle uzantısı: {ext}");
         }
 
-        ms.Position = 0;
-        using var zip = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: true);
+        using var zip = new ZipArchive(bundle, ZipArchiveMode.Read, leaveOpen: true);
         var fileCount = 0;
         var entryNorm = manifestEntry.Replace('\\', '/').TrimStart('/');
         var uploaded = new List<(string RelativePath, long Length)>();
@@ -91,15 +89,17 @@ public sealed class BundleExtractor
             var rel = entry.FullName.Replace('\\', '/').TrimStart('/');
             if (rel.Contains("..", StringComparison.Ordinal)) continue; // zip-slip koruması (validator zaten reddetti ama yine de)
 
-            using var entryStream = entry.Open();
-            using var buf = new MemoryStream();
-            await entryStream.CopyToAsync(buf, ct);
-            var bytes = buf.ToArray();
+            // Küçük dosyalar bellekte, büyük medya (video vb.) geçici dosyada tamponlanır:
+            // MinIO yüklemesi uzunluğu bilinen, aranabilir bir akış ister.
+            await using var entryStream = entry.Open();
+            await using Stream buf = entry.Length > InMemoryEntryLimit
+                ? await TempBundleFile.CopyFromAsync(entryStream, ct)
+                : await CopyToMemoryAsync(entryStream, ct);
 
             var key = $"{publishedPrefix}/{rel}";
             var ct2 = GetContentType(Path.GetExtension(rel));
-            await UploadAsync(publishedBucket, key, bytes, ct2, ct);
-            uploaded.Add((rel, bytes.LongLength));
+            await UploadAsync(publishedBucket, key, buf, buf.Length, ct2, ct);
+            uploaded.Add((rel, buf.Length));
             fileCount++;
         }
 
@@ -119,12 +119,25 @@ public sealed class BundleExtractor
     private async Task UploadAsync(string bucket, string key, byte[] data, string contentType, CancellationToken ct)
     {
         using var stream = new MemoryStream(data);
+        await UploadAsync(bucket, key, stream, data.Length, contentType, ct);
+    }
+
+    private async Task UploadAsync(string bucket, string key, Stream data, long length, string contentType, CancellationToken ct)
+    {
         await _minio.PutObjectAsync(new PutObjectArgs()
             .WithBucket(bucket)
             .WithObject(key)
-            .WithStreamData(stream)
-            .WithObjectSize(data.Length)
+            .WithStreamData(data)
+            .WithObjectSize(length)
             .WithContentType(contentType), ct);
+    }
+
+    private static async Task<MemoryStream> CopyToMemoryAsync(Stream source, CancellationToken ct)
+    {
+        var ms = new MemoryStream();
+        await source.CopyToAsync(ms, ct);
+        ms.Position = 0;
+        return ms;
     }
 
     private async Task EnsurePublicBucketAsync(string bucket, CancellationToken ct)

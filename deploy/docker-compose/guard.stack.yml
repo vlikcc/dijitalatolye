@@ -30,7 +30,12 @@ x-guard-env: &guard-env
   GUARD_CLAMD_SOCKET: ""
   GUARD_CLAMD_TCP_HOST: guard-clamav
   GUARD_CLAMD_TCP_PORT: "3310"
-  GUARD_CLAMD_TIMEOUT: "120"
+  # Icerik paketleri 500 MB'a kadar (Content.API BundleLimits); ClamAV taramasi buyuk ZIP'lerde uzun surebilir.
+  GUARD_CLAMD_TIMEOUT: "600"
+  # 520 MiB: 500 MB paket + pay. Imaj varsayilani 250 MB (262144000).
+  GUARD_MAX_UPLOAD_BYTES: "545259520"
+  # gunicorn varsayilani 60 sn; 500 MB govde ingest'te hash'lenip diske yazilirken asilmasin.
+  GUARD_WEB_TIMEOUT: "300"
   GUARD_HMAC_SECRETS: ${GUARD_HMAC_SECRETS:?GUARD_HMAC_SECRETS JSON required — see .env.example}
   GUARD_HMAC_TIMESTAMP_SKEW: "300"
   GUARD_HMAC_NONCE_TTL: "600"
@@ -85,6 +90,12 @@ services:
       CLAMAV_NO_CLAMD: "false"
       CLAMAV_NO_FRESHCLAMD: "false"
       CLAMAV_NO_MILTERD: "true"
+      # Imajin /init betigi CLAMD_CONF_<Direktif> degiskenlerini clamd.conf'a yazar.
+      # ClamAV varsayilanlari (StreamMaxLength/MaxFileSize 100M, MaxScanSize 400M) 500 MB paketleri
+      # taramadan keser; Guard INSTREAM ile gonderdigi icin akis sinirini paket sinirinin ustune cekiyoruz.
+      CLAMD_CONF_StreamMaxLength: "520M"
+      CLAMD_CONF_MaxFileSize: "520M"
+      CLAMD_CONF_MaxScanSize: "1500M"
     volumes:
       - guard-clamav-data:/var/lib/clamav
     healthcheck:

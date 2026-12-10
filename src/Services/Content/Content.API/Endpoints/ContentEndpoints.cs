@@ -371,11 +371,10 @@ public static class ContentEndpoints
             ContentDbContext db,
             IOutboxWriter outbox,
             IMinioClient minio,
-            [FromServices] BundleValidator validator,
             CancellationToken ct) =>
         {
             if (current.UserId is null) return Results.Unauthorized();
-            var upload = await TryUploadBundleAsync(file, current.UserId.Value, minio, validator, ct);
+            var upload = await TryUploadBundleAsync(file, current.UserId.Value, minio, ct);
             if (upload.Error is not null) return upload.Error;
 
             var draftTitle = string.IsNullOrWhiteSpace(upload.Validation!.ManifestTitle)
@@ -461,7 +460,6 @@ public static class ContentEndpoints
             ICurrentUser current,
             ContentDbContext db,
             IMinioClient minio,
-            [FromServices] BundleValidator validator,
             [FromServices] BundleTextSampler sampler,
             [FromServices] IContentMetadataExtractor extractor,
             [FromServices] AiExtractionMetrics metrics,
@@ -489,16 +487,12 @@ public static class ContentEndpoints
 
             var log = loggerFactory.CreateLogger("ContentMetadataExtract");
             var fileName = Path.GetFileName(version.StorageKey);
-            await using var objectStream = await OpenStorageObjectAsync(minio, version.StorageBucket, version.StorageKey, ct);
-            using var buffer = new MemoryStream();
-            await objectStream.CopyToAsync(buffer, ct);
-            var bytes = buffer.ToArray();
+            await using var bundleFile = await TempBundleFile.DownloadAsync(minio, version.StorageBucket, version.StorageKey, ct);
 
             BundleSample sample;
             try
             {
-                using var sampleStream = new MemoryStream(bytes);
-                sample = sampler.Sample(sampleStream, fileName);
+                sample = sampler.Sample(bundleFile, fileName);
             }
             catch (Exception ex)
             {
@@ -556,7 +550,6 @@ public static class ContentEndpoints
             IFormFile file,
             ICurrentUser current,
             IMinioClient minio,
-            [FromServices] BundleValidator validator,
             [FromServices] BundleTextSampler sampler,
             [FromServices] IContentMetadataExtractor extractor,
             [FromServices] AiExtractionMetrics metrics,
@@ -570,47 +563,30 @@ public static class ContentEndpoints
                 metrics.RecordClientError(sw.Elapsed.TotalMilliseconds, "empty_file");
                 return Results.BadRequest(new { error = "Dosya boş veya eksik." });
             }
-            if (file.Length > 50L * 1024 * 1024)
-            {
-                metrics.RecordClientError(sw.Elapsed.TotalMilliseconds, "too_large");
-                return Results.BadRequest(new { error = "Dosya 50 MB sınırını aşıyor." });
-            }
-
             var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (ext is not (".zip" or ".html" or ".htm"))
             {
                 metrics.RecordClientError(sw.Elapsed.TotalMilliseconds, "bad_extension");
                 return Results.BadRequest(new { error = "Sadece .zip, .html veya .htm yüklenebilir." });
             }
+            if (file.Length > BundleLimits.MaxBytesFor(ext))
+            {
+                metrics.RecordClientError(sw.Elapsed.TotalMilliseconds, "too_large");
+                return Results.BadRequest(new { error = BundleLimits.TooLargeMessage(ext) });
+            }
 
             var log = loggerFactory.CreateLogger("ContentAiExtract");
 
-            // 1) Belleğe oku
+            // 1) 500 MB'a varan paketler belleğe alınmaz: ASP.NET form dosyasını zaten diske tamponlar;
+            //    akış aranabilir değilse geçici dosyaya kopyalanır.
             await using var input = file.OpenReadStream();
-            using var buffer = new MemoryStream();
-            await input.CopyToAsync(buffer, ct);
-            var bytes = buffer.ToArray();
+            await using var bundleFile = input.CanSeek ? input : await TempBundleFile.CopyFromAsync(input, ct);
 
-            // 2) MinIO temp key — version create için yeniden kullanılacak (kullanıcı tekrar upload etmesin diye)
-            const string bucket = "dijitalatolye-content";
-            var key = $"{current.UserId:N}/{Guid.NewGuid():N}/{SanitizeFileName(file.FileName)}";
-
-            await EnsureBucketAsync(minio, bucket, ct);
-            using (var putStream = new MemoryStream(bytes))
-            {
-                await minio.PutObjectAsync(new PutObjectArgs()
-                    .WithBucket(bucket)
-                    .WithObject(key)
-                    .WithStreamData(putStream)
-                    .WithObjectSize(bytes.LongLength)
-                    .WithContentType(file.ContentType ?? "application/octet-stream"), ct);
-            }
-
-            // 3) Bundle validasyonu (manifest, dosya türü whitelist, vs.)
+            // 2) Bundle validasyonu (manifest, dosya türü whitelist, vs.)
             BundleValidationResult validation;
             try
             {
-                validation = await validator.ValidateAsync(bucket, key, declaredManifestEntry: null, ct);
+                validation = await BundleValidator.ValidateAsync(bundleFile, file.FileName, declaredManifestEntry: null, ct);
             }
             catch (BundleValidationException ex)
             {
@@ -618,12 +594,25 @@ public static class ContentEndpoints
                 return Results.BadRequest(new { error = ex.Message });
             }
 
+            // 3) MinIO temp key — version create için yeniden kullanılacak (kullanıcı tekrar upload etmesin diye)
+            const string bucket = "dijitalatolye-content";
+            var key = $"{current.UserId:N}/{Guid.NewGuid():N}/{SanitizeFileName(file.FileName)}";
+
+            await EnsureBucketAsync(minio, bucket, ct);
+            bundleFile.Position = 0;
+            await minio.PutObjectAsync(new PutObjectArgs()
+                .WithBucket(bucket)
+                .WithObject(key)
+                .WithStreamData(bundleFile)
+                .WithObjectSize(bundleFile.Length)
+                .WithContentType(file.ContentType ?? "application/octet-stream"), ct);
+
             // 4) Metin örnekle
             BundleSample sample;
             try
             {
-                using var sampleStream = new MemoryStream(bytes);
-                sample = sampler.Sample(sampleStream, file.FileName);
+                bundleFile.Position = 0;
+                sample = sampler.Sample(bundleFile, file.FileName);
             }
             catch (Exception ex)
             {
@@ -692,28 +681,27 @@ public static class ContentEndpoints
         IFormFile file,
         Guid userId,
         IMinioClient minio,
-        BundleValidator validator,
         CancellationToken ct)
     {
         if (file is null || file.Length == 0)
         {
             return new BundleUploadAttempt(null, null, null, Results.BadRequest(new { error = "Dosya boş veya eksik." }));
         }
-        if (file.Length > 50L * 1024 * 1024)
-        {
-            return new BundleUploadAttempt(null, null, null, Results.BadRequest(new { error = "Dosya 50 MB sınırını aşıyor." }));
-        }
-
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (ext is not (".zip" or ".html" or ".htm"))
         {
             return new BundleUploadAttempt(null, null, null, Results.BadRequest(new { error = "Sadece .zip, .html veya .htm yüklenebilir." }));
         }
+        if (file.Length > BundleLimits.MaxBytesFor(ext))
+        {
+            return new BundleUploadAttempt(null, null, null, Results.BadRequest(new { error = BundleLimits.TooLargeMessage(ext) }));
+        }
 
+        // 500 MB'a varan paketler belleğe alınmaz: ASP.NET form dosyasını zaten diske tamponlar;
+        // akış aranabilir değilse geçici dosyaya kopyalanır. Doğrulama ve MinIO yüklemesi bu akıştan yapılır.
         await using var input = file.OpenReadStream();
-        using var buffer = new MemoryStream();
-        await input.CopyToAsync(buffer, ct);
-        return await StoreBundleBytesAsync(buffer.ToArray(), file.FileName, file.ContentType, userId, minio, validator, ct);
+        await using var bundleFile = input.CanSeek ? input : await TempBundleFile.CopyFromAsync(input, ct);
+        return await StoreBundleAsync(bundleFile, file.FileName, file.ContentType, userId, minio, ct);
     }
 
     /// <summary>Bundle baytlarını içerik bucket'ına yazar ve doğrular. Yükleme ve AI Stüdyo gönderimi ortak yolu.</summary>
@@ -723,50 +711,47 @@ public static class ContentEndpoints
         string? contentType,
         Guid userId,
         IMinioClient minio,
-        BundleValidator validator,
         CancellationToken ct)
     {
-        const string bucket = "dijitalatolye-content";
-        var key = $"{userId:N}/{Guid.NewGuid():N}/{SanitizeFileName(fileName)}";
+        using var stream = new MemoryStream(bytes, writable: false);
+        return await StoreBundleAsync(stream, fileName, contentType, userId, minio, ct);
+    }
 
-        await EnsureBucketAsync(minio, bucket, ct);
-        using (var putStream = new MemoryStream(bytes))
-        {
-            await minio.PutObjectAsync(new PutObjectArgs()
-                .WithBucket(bucket)
-                .WithObject(key)
-                .WithStreamData(putStream)
-                .WithObjectSize(bytes.LongLength)
-                .WithContentType(contentType ?? "application/octet-stream"), ct);
-        }
-
+    /// <summary>
+    /// Aranabilir akıştaki paketi önce yerelde doğrular, geçerliyse içerik bucket'ına yazar.
+    /// Geçersiz paket MinIO'ya hiç yazılmaz.
+    /// </summary>
+    private static async Task<BundleUploadAttempt> StoreBundleAsync(
+        Stream bundle,
+        string fileName,
+        string? contentType,
+        Guid userId,
+        IMinioClient minio,
+        CancellationToken ct)
+    {
+        BundleValidationResult validation;
         try
         {
-            var validation = await validator.ValidateAsync(bucket, key, declaredManifestEntry: null, ct);
-            return new BundleUploadAttempt(bucket, key, validation, null);
+            validation = await BundleValidator.ValidateAsync(bundle, fileName, declaredManifestEntry: null, ct);
         }
         catch (BundleValidationException ex)
         {
             return new BundleUploadAttempt(null, null, null, Results.BadRequest(new { error = ex.Message }));
         }
-    }
 
-    private static async Task<Stream> OpenStorageObjectAsync(
-        IMinioClient minio,
-        string bucket,
-        string key,
-        CancellationToken ct)
-    {
-        var ms = new MemoryStream();
-        await minio.GetObjectAsync(new GetObjectArgs()
+        const string bucket = "dijitalatolye-content";
+        var key = $"{userId:N}/{Guid.NewGuid():N}/{SanitizeFileName(fileName)}";
+
+        await EnsureBucketAsync(minio, bucket, ct);
+        bundle.Position = 0;
+        await minio.PutObjectAsync(new PutObjectArgs()
             .WithBucket(bucket)
             .WithObject(key)
-            .WithCallbackStream(async (stream, token) =>
-            {
-                await stream.CopyToAsync(ms, token);
-            }), ct);
-        ms.Position = 0;
-        return ms;
+            .WithStreamData(bundle)
+            .WithObjectSize(bundle.Length)
+            .WithContentType(contentType ?? "application/octet-stream"), ct);
+
+        return new BundleUploadAttempt(bucket, key, validation, null);
     }
 
     /// <summary>

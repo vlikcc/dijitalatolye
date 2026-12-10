@@ -31,8 +31,8 @@ public sealed class GuardOptions
     public string EffectiveInboundSecret =>
         string.IsNullOrWhiteSpace(InboundSecret) ? Secret : InboundSecret;
 
-    /// <summary>Outbound multipart upload timeout. Büyük dosyalar (256 MB max) için cömert tutulur.</summary>
-    public TimeSpan UploadTimeout { get; init; } = TimeSpan.FromMinutes(5);
+    /// <summary>Outbound multipart upload timeout. Büyük paketler (500 MB'a kadar ZIP) için cömert tutulur.</summary>
+    public TimeSpan UploadTimeout { get; init; } = TimeSpan.FromMinutes(15);
 
     /// <summary>Default 300s, Guard sunucusundaki <c>GUARD_HMAC_TIMESTAMP_SKEW</c> ile eşleşmeli.</summary>
     public int TimestampSkewSeconds { get; init; } = 300;

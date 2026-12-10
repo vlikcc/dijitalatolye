@@ -15,18 +15,22 @@ import { TYPE_META } from '@shared/ui/atolye';
 
 type AiField = 'title' | 'description' | 'subjects' | 'gradeLevels' | 'durationMinutes' | 'difficulty' | 'tags' | 'outcomeCodes';
 
+/** Paket boyut sınırları (MB) — Content.API BundleLimits ile aynı. */
+const MAX_ZIP_MB = 500;
+const MAX_HTML_MB = 50;
+
 /** Türe göre ipuçları (prototipteki TIPS, bu projenin yükleme akışına uyarlanmış). */
 const TIPS: Record<ContentType, string[]> = {
   Game: [
     'Önce oyununuzun ZIP (veya tek HTML) dosyasını yükleyin; güvenlik taraması ve AI önerisi otomatik başlar.',
     'Hedef kitlenize uygun, anlaşılır bir başlık seçin.',
     'Açıklama kısa olmalı; oyunun amacını bir iki cümleyle anlatın.',
-    'Oyun ve tüm medya dosyaları aynı ZIP içinde olmalı; dosya en fazla 50 MB olabilir.',
+    `Oyun ve tüm medya dosyaları aynı ZIP içinde olmalı; ZIP en fazla ${MAX_ZIP_MB} MB, tek HTML en fazla ${MAX_HTML_MB} MB olabilir.`,
     'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
     'Yalnızca size ait içerikleri paylaşın.',
   ],
   EBook: [
-    'Kitap dosyalarını tek bir ZIP (veya HTML) olarak yükleyin; en fazla 50 MB.',
+    `Kitap dosyalarını tek bir ZIP (en fazla ${MAX_ZIP_MB} MB) veya HTML (en fazla ${MAX_HTML_MB} MB) olarak yükleyin.`,
     'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
     'Kısa ve merak uyandıran bir açıklama yazın.',
     'Ders ve sınıf seçimi kitabın doğru okurlara ulaşmasını sağlar.',
@@ -36,7 +40,7 @@ const TIPS: Record<ContentType, string[]> = {
     'Ders içeriği kazanım tabanlıdır: göndermeden önce en az bir kazanım seçin.',
     'Ders ve sınıfı seçtikten sonra kazanımları katalogdan ekleyebilirsiniz.',
     'Açıklama kısa olmalı; içeriğin amacını özetleyin.',
-    'Tüm medya dosyaları aynı ZIP içinde, en fazla 50 MB olmalıdır.',
+    `Tüm medya dosyaları aynı ZIP içinde, en fazla ${MAX_ZIP_MB} MB olmalıdır.`,
     'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
     'Yalnızca size ait içerikleri paylaşın.',
   ],
@@ -91,7 +95,7 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
                   @case ('extracting') { <div class="notice"><svg daIcon="sparkles"></svg> Tarama temiz — yapay zekâ önerileri hazırlanıyor…</div> }
                 }
                 @if (uploadError()) { <p class="form-error" role="alert">{{ uploadError() }}</p> }
-                <p class="hint center">Maksimum dosya boyutu: 50 MB.</p>
+                <p class="hint center">Maksimum dosya boyutu: ZIP {{ maxZipMb }} MB, HTML {{ maxHtmlMb }} MB.</p>
               </section>
             } @else {
               <div class="notice"><svg daIcon="sparkles"></svg> Aşağıdaki alanlar yapay zekâ tarafından dolduruldu (güven %{{ confidencePct() }}). Dosyanız yüklendi; dilediğiniz değişikliği yapıp gönderin.</div>
@@ -198,6 +202,9 @@ export class UploadComponent {
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
+
+  readonly maxZipMb = MAX_ZIP_MB;
+  readonly maxHtmlMb = MAX_HTML_MB;
 
   // Dersler Catalog'tan yüklenir; yüklenene kadar (ve hata halinde) makul bir fallback gösterilir.
   readonly catalogSubjects = signal<string[]>(['Matematik', 'Türkçe', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce']);
@@ -391,8 +398,9 @@ export class UploadComponent {
       this.uploadError.set('Sadece .zip, .html veya .htm yüklenebilir.');
       return;
     }
-    if (file.size > 50 * 1024 * 1024) {
-      this.uploadError.set('Dosya 50 MB sınırını aşıyor.');
+    const maxMb = ext === '.zip' ? MAX_ZIP_MB : MAX_HTML_MB;
+    if (file.size > maxMb * 1024 * 1024) {
+      this.uploadError.set(`Dosya ${maxMb} MB sınırını aşıyor.`);
       return;
     }
 
