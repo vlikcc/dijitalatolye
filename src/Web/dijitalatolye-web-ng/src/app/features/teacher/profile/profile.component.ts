@@ -1,109 +1,97 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Router } from '@angular/router';
 import { ApiService } from '@core/api/api.service';
 import { AuthStore } from '@core/auth/auth.store';
 import { StudioCredential, StudioService, studioErrorMessage } from '@core/api/studio.service';
+import { AccountSideComponent } from '@layouts/shell/account-side.component';
+import { IconDirective } from '@shared/ui/icon.directive';
+import { ConfirmService } from '@shared/ui/confirm.service';
+import { ToastService } from '@shared/ui/toast.service';
 
+interface UserProfile {
+  displayName?: string | null;
+  fullName?: string | null;
+  bio?: string | null;
+  subject?: string | null;
+  schoolName?: string | null;
+  city?: string | null;
+}
+
+const ROLE_LABELS: Record<string, string> = { Teacher: 'Öğretmen', Student: 'Öğrenci', Editor: 'Editör', Admin: 'Yönetici', SuperAdmin: 'Yönetici' };
+const BIO_MAX = 500;
+
+/** Prototipteki AccountPages.profile — Profilim. */
 @Component({
   selector: 'da-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [FormsModule, AccountSideComponent, IconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
   template: `
-    <div class="max-w-3xl">
-      <header class="mb-6">
-        <h1 class="text-2xl font-extrabold text-ink">Profil</h1>
-        <p class="text-sm text-muted mt-1">Hesap bilgileriniz ve öğretmen profiliniz.</p>
-      </header>
-
-      <div class="rounded-2xl bg-surface border border-line/10 p-6 mb-6">
-        <div class="flex items-start gap-4">
-          <div class="w-14 h-14 rounded-xl da-grad text-white flex items-center justify-center font-bold text-lg">
-            {{ initial() }}
-          </div>
-          <div>
-            <p class="text-sm text-dim inline-flex items-center gap-1.5">
-              <mat-icon style="font-size:14px;width:14px;height:14px">mail</mat-icon> {{ email() }}
-            </p>
-            <p class="mt-1 text-sm text-dim inline-flex items-center gap-1.5">
-              <mat-icon style="font-size:14px;width:14px;height:14px">verified_user</mat-icon> Roller: {{ rolesLabel() }}
-            </p>
-          </div>
-        </div>
+    <div class="layout">
+      <div class="side-col">
+        <da-account-side />
+        <div class="profile-side-art"><img src="assets/atolye/profil.png" alt="Profil" /></div>
       </div>
-
-      <form (ngSubmit)="onSubmit()" class="rounded-2xl bg-surface border border-line/10 p-6 space-y-4">
-        <h2 class="font-semibold text-ink inline-flex items-center gap-2">
-          <mat-icon class="!text-brand-600" style="font-size:16px;width:16px;height:16px">person</mat-icon> Öğretmen Bilgileri
-        </h2>
-
-        <label class="block">
-          <span class="text-xs font-semibold text-muted">Görünen ad</span>
-          <input [(ngModel)]="displayName" name="displayName" placeholder="Ayşe Yılmaz"
-            class="mt-1 w-full px-3 py-2.5 rounded-lg border border-line/10 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition" />
-        </label>
-
-        <label class="block">
-          <span class="text-xs font-semibold text-muted">Okul / Kurum</span>
-          <input [(ngModel)]="school" name="school" placeholder="Örn. Atatürk İlkokulu"
-            class="mt-1 w-full px-3 py-2.5 rounded-lg border border-line/10 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition" />
-        </label>
-
-        <label class="block">
-          <span class="text-xs font-semibold text-muted">Hakkında</span>
-          <textarea [(ngModel)]="bio" name="bio" rows="4" placeholder="Branş, deneyim, ilgi alanları…"
-            class="mt-1 w-full px-3 py-2.5 rounded-lg border border-line/10 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition resize-y"></textarea>
-        </label>
-
-        <div class="flex items-center justify-between pt-2">
-          @if (saved()) { <span class="text-sm text-emerald-700">Kaydedildi ✓</span> }
-          <button type="submit" [disabled]="saving()"
-            class="ml-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl da-grad text-white font-semibold shadow-md shadow-brand-600/20 disabled:opacity-60">
-            @if (saving()) { <mat-spinner diameter="16"></mat-spinner> }
-            @else { <mat-icon style="font-size:16px;width:16px;height:16px">save</mat-icon> }
-            Kaydet
-          </button>
-        </div>
-      </form>
-
-      <section class="rounded-2xl bg-surface border border-line/10 p-6 space-y-4 mt-6" aria-labelledby="evren-key-title">
-        <div>
-          <h2 id="evren-key-title" class="font-semibold text-ink inline-flex items-center gap-2">
-            <mat-icon class="!text-brand-600" style="font-size:16px;width:16px;height:16px">key</mat-icon> Yapay Zekâ Anahtarım (EVREN)
-          </h2>
-          <p class="text-sm text-muted mt-1">
-            AI Oyun Stüdyosu'nda platform anahtarı yerine kendi EVREN anahtarınızı kullanabilirsiniz; bu durumda platformun günlük
-            üretim sınırı size uygulanmaz. Anahtar sunucuda şifreli saklanır ve size bir daha gösterilmez.
-            <a href="https://evren.ssyz.org.tr/api-keys" target="_blank" rel="noopener" class="text-brand-700 underline">EVREN'den anahtar oluşturun ↗</a>
-          </p>
-        </div>
-
-        @if (credential()?.hasKey) {
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line/15 bg-bg px-3 py-2.5">
-            <span class="text-sm text-ink">Kayıtlı anahtar: <span class="font-mono">••••{{ credential()!.last4 }}</span></span>
-            <button type="button" (click)="removeKey()" [disabled]="keyBusy()"
-              class="text-sm font-medium text-rose-700 hover:text-rose-800 disabled:opacity-50">Anahtarı sil</button>
+      <div class="layout-main">
+        <div class="page-banner"><div class="pb-text"><h1>Profilim</h1><p>Kişisel bilgilerinizi buradan yönetebilirsiniz.</p></div><img class="pb-art" src="assets/atolye/banner.png" alt="" /></div>
+        <form novalidate (ngSubmit)="onSubmit()">
+          <div class="profile-grid">
+            <section class="card pad form"><h2 class="h-card">Kişisel Bilgiler</h2>
+              <p class="form-error" role="alert" [hidden]="!error()">{{ error() }}</p>
+              <div class="two">
+                <label class="fld"><span>Adınız</span><span class="with-ic"><svg daIcon="user"></svg><input name="first" required autocomplete="given-name" [(ngModel)]="first" /></span></label>
+                <label class="fld"><span>Soyadınız</span><span class="with-ic"><svg daIcon="user"></svg><input name="last" required autocomplete="family-name" [(ngModel)]="last" /></span></label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>E-posta Adresi</span><span class="with-ic"><svg daIcon="mail"></svg><input name="email" type="email" [value]="email()" readonly aria-readonly="true" /></span></label>
+                <label class="fld"><span>Şehir</span><span class="with-ic"><svg daIcon="pin"></svg><input name="city" autocomplete="address-level2" [(ngModel)]="city" /></span></label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>Rolünüz</span><span class="with-ic"><svg daIcon="briefcase"></svg><input name="role" [value]="roleLabel()" readonly aria-readonly="true" /></span></label>
+                <label class="fld"><span>Okul Adı</span><span class="with-ic"><svg daIcon="building"></svg><input name="school" [(ngModel)]="school" /></span></label>
+              </div>
+              <div class="two">
+                <label class="fld"><span>Branşınız</span><span class="with-ic"><svg daIcon="cap"></svg><input name="subject" placeholder="Örn. Fen Bilimleri" [(ngModel)]="subject" /></span></label>
+              </div>
+            </section>
+            <div class="stack">
+              <section class="card pad"><h2 class="h-card">Profil Fotoğrafı</h2><p class="muted">Profil fotoğrafı yükleme yakında eklenecek; şimdilik adınızın baş harfleri gösterilir.</p>
+                <div class="photo-row"><span class="avatar" style="width:110px;height:110px;background:#8b5cf6;font-size:42px">{{ initials() }}</span></div>
+              </section>
+              <section class="card pad bio-card"><label class="fld"><span class="h-card">Biyografi</span>
+                <textarea name="bio" rows="4" [attr.maxlength]="bioMax" [(ngModel)]="bio"></textarea><small class="counter">{{ bio.length }} / {{ bioMax }}</small></label></section>
+            </div>
           </div>
-        }
+          <div class="card actions-bar">
+            <button type="button" class="btn btn-danger-outline" (click)="deleteAccount()"><svg daIcon="trash"></svg>Hesabı Sil</button>
+            <span class="grow"></span>
+            <button type="button" class="btn btn-ghost" (click)="reset()">İptal</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()"><svg daIcon="check"></svg>{{ saving() ? 'Kaydediliyor…' : 'Profil Güncelle' }}</button>
+          </div>
+        </form>
 
-        <div class="flex flex-col sm:flex-row gap-2">
-          <label for="evren-key" class="sr-only">EVREN API anahtarı</label>
-          <input id="evren-key" type="password" autocomplete="off" [(ngModel)]="apiKey" name="evrenKey"
-            [placeholder]="credential()?.hasKey ? 'Yeni anahtarla değiştir' : 'evren_…'"
-            class="flex-1 px-3 py-2.5 rounded-lg border border-line/10 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition font-mono text-sm" />
-          <button type="button" (click)="saveKey()" [disabled]="keyBusy() || apiKey.trim().length < 8"
-            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl da-grad text-white font-semibold disabled:opacity-60">
-            @if (keyBusy()) { <mat-spinner diameter="16"></mat-spinner> }
-            Doğrula ve kaydet
-          </button>
-        </div>
-        @if (keyMessage()) {
-          <p class="text-sm" [class]="keyError() ? 'text-rose-700' : 'text-emerald-700'" role="status">{{ keyMessage() }}</p>
+        @if (isTeacher()) {
+          <section class="card pad form" aria-labelledby="evren-key-title">
+            <h2 class="h-card" id="evren-key-title">Yapay Zekâ Anahtarım (EVREN)</h2>
+            <p class="muted">AI Oyun Stüdyosu'nda platform anahtarı yerine kendi EVREN anahtarınızı kullanabilirsiniz; bu durumda platformun günlük
+              üretim sınırı size uygulanmaz. Anahtar sunucuda şifreli saklanır ve size bir daha gösterilmez.
+              <a href="https://evren.ssyz.org.tr/api-keys" target="_blank" rel="noopener">EVREN'den anahtar oluşturun ↗</a></p>
+            @if (credential()?.hasKey) {
+              <div class="file-chip"><svg daIcon="lock"></svg><span><b>Kayıtlı anahtar</b><small>••••{{ credential()!.last4 }}</small></span>
+                <button type="button" class="btn btn-danger-outline btn-sm" [disabled]="keyBusy()" (click)="removeKey()">Anahtarı sil</button></div>
+            }
+            <div class="two">
+              <label class="fld"><span>EVREN API anahtarı</span><span class="with-ic"><svg daIcon="lock"></svg>
+                <input id="evren-key" type="password" autocomplete="off" name="evrenKey" [(ngModel)]="apiKey" [placeholder]="credential()?.hasKey ? 'Yeni anahtarla değiştir' : 'evren_…'" /></span></label>
+              <div class="fld"><span>&nbsp;</span><button type="button" class="btn btn-primary" [disabled]="keyBusy() || apiKey.trim().length < 8" (click)="saveKey()">
+                <svg daIcon="check"></svg>{{ keyBusy() ? 'Doğrulanıyor…' : 'Doğrula ve Kaydet' }}</button></div>
+            </div>
+            @if (keyMessage()) { <p [class]="keyError() ? 'form-error' : 'notice'" role="status">{{ keyMessage() }}</p> }
+          </section>
         }
-      </section>
+      </div>
     </div>
   `,
 })
@@ -111,6 +99,30 @@ export class ProfileComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthStore);
   private readonly studio = inject(StudioService);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
+
+  readonly bioMax = BIO_MAX;
+  readonly email = computed(() => this.auth.email() ?? '');
+  readonly isTeacher = this.auth.isTeacher;
+  readonly roleLabel = computed(() => [...new Set(this.auth.roles().map((r) => ROLE_LABELS[r] ?? r))].join(', ') || '—');
+
+  first = '';
+  last = '';
+  city = '';
+  school = '';
+  subject = '';
+  bio = '';
+  private loaded: UserProfile = {};
+  readonly saving = signal(false);
+  readonly error = signal('');
+  readonly nameSig = signal('');
+  readonly initials = computed(() => {
+    const p = this.nameSig().split(/\s+/).filter(Boolean);
+    const s = p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')) : (this.email()[0] ?? '?');
+    return s.toLocaleUpperCase('tr');
+  });
 
   readonly credential = signal<StudioCredential | null>(null);
   readonly keyBusy = signal(false);
@@ -119,7 +131,50 @@ export class ProfileComponent implements OnInit {
   apiKey = '';
 
   ngOnInit(): void {
-    this.studio.credential().subscribe({ next: (c) => this.credential.set(c) });
+    this.api.get<UserProfile>('/users/me').subscribe({
+      next: (p) => { this.loaded = p ?? {}; this.reset(); },
+      error: () => this.reset(),
+    });
+    if (this.isTeacher()) this.studio.credential().subscribe({ next: (c) => this.credential.set(c) });
+  }
+
+  /** Formu sunucudaki son değerlere döndürür (prototipteki "İptal"). */
+  reset(): void {
+    const p = this.loaded;
+    const full = (p.fullName || p.displayName || '').trim().replace(/\s+/g, ' ');
+    const i = full.lastIndexOf(' ');
+    this.first = i > 0 ? full.slice(0, i) : full;
+    this.last = i > 0 ? full.slice(i + 1) : '';
+    this.city = p.city ?? '';
+    this.school = p.schoolName ?? '';
+    this.subject = p.subject ?? '';
+    this.bio = p.bio ?? '';
+    this.nameSig.set(full);
+    this.error.set('');
+  }
+
+  onSubmit(): void {
+    const first = this.first.trim(), last = this.last.trim();
+    if (!first || !last) { this.error.set('Ad ve soyad alanları zorunludur.'); return; }
+    this.error.set('');
+    this.saving.set(true);
+    const full = `${first} ${last}`;
+    // PUT /users/me gönderilmeyen alanları boşaltır; bu yüzden tüm profil alanları birlikte gönderilir.
+    const body = { displayName: full, fullName: full, schoolName: this.school.trim() || null, bio: this.bio.slice(0, BIO_MAX), subject: this.subject.trim() || null, city: this.city.trim() || null };
+    this.api.put('/users/me', body).subscribe({
+      next: () => {
+        this.loaded = { ...this.loaded, ...body };
+        this.nameSig.set(full);
+        this.saving.set(false);
+        this.toast.show('Profiliniz güncellendi.', 'success');
+      },
+      error: () => { this.saving.set(false); this.error.set('Profil kaydedilemedi. Lütfen tekrar deneyin.'); },
+    });
+  }
+
+  async deleteAccount(): Promise<void> {
+    const ok = await this.confirm.ask({ title: 'Hesabı sil', text: 'Hesap silme talebiniz KVKK süreciyle işlenir. Devam etmek için silme sayfasına yönlendirileceksiniz.', okText: 'Devam Et', danger: true });
+    if (ok) this.router.navigate(['/account/delete']);
   }
 
   saveKey(): void {
@@ -143,8 +198,8 @@ export class ProfileComponent implements OnInit {
     });
   }
 
-  removeKey(): void {
-    if (!confirm('Kayıtlı EVREN anahtarınız silinsin mi?')) return;
+  async removeKey(): Promise<void> {
+    if (!(await this.confirm.ask({ title: 'Anahtarı sil', text: 'Kayıtlı EVREN anahtarınız silinsin mi?', okText: 'Sil', danger: true }))) return;
     this.keyBusy.set(true);
     this.studio.deleteCredential().subscribe({
       next: () => {
@@ -158,26 +213,6 @@ export class ProfileComponent implements OnInit {
         this.keyMessage.set(studioErrorMessage(e, 'Anahtar silinemedi.'));
         this.keyBusy.set(false);
       },
-    });
-  }
-
-  readonly email = this.auth.email;
-  readonly roles = this.auth.roles;
-  readonly initial = computed(() => (this.email() ?? '?').charAt(0).toUpperCase());
-  readonly rolesLabel = computed(() => this.roles().join(', ') || '—');
-
-  displayName = '';
-  school = '';
-  bio = '';
-  readonly saving = signal(false);
-  readonly saved = signal(false);
-
-  onSubmit(): void {
-    this.saving.set(true);
-    this.saved.set(false);
-    this.api.put('/users/me', { displayName: this.displayName, schoolName: this.school, bio: this.bio }).subscribe({
-      next: () => { this.saved.set(true); this.saving.set(false); setTimeout(() => this.saved.set(false), 2400); },
-      error: () => this.saving.set(false),
     });
   }
 }

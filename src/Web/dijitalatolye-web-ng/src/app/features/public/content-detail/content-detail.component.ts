@@ -1,121 +1,98 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '@core/api/api.service';
-import { formatContentGradeLevels, formatContentSubjects } from '@core/api/contracts';
-
-interface ContentDetail {
-  id: string;
-  title: string;
-  description?: string;
-  slug?: string | null;
-  subjects?: string[];
-  gradeLevels?: number[];
-  tags?: string[];
-  outcomeCodes?: string[];
-  authorName?: string;
-  views?: number;
-  likes?: number;
-}
+import { AuthStore } from '@core/auth/auth.store';
+import { IconDirective } from '@shared/ui/icon.directive';
+import { TypeIconComponent } from '@shared/ui/type-icon.component';
+import { CatalogSideComponent } from '@shared/ui/catalog-side.component';
+import { CardItem, ContentCardComponent } from '@shared/ui/content-card.component';
+import { PlayerComponent } from '@shared/ui/player.component';
+import { FavoritesService } from '@shared/ui/favorites.service';
+import { ToastService } from '@shared/ui/toast.service';
+import { SearchDoc, toCard } from '@shared/ui/search';
+import { fmtDate, gradeLabel, stageOf, typeMeta } from '@shared/ui/atolye';
 
 interface Comment { id: string; body: string; userId: string; createdAt: string; }
 
+/** Prototipteki CatalogPages.contentView — içerik görüntüleme (bilgi kartı + oynatıcı + benzer içerikler). */
 @Component({
   selector: 'da-content-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, IconDirective, TypeIconComponent, CatalogSideComponent, ContentCardComponent, PlayerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
   template: `
     @if (notFound()) {
-      <p class="p-6 text-rose-700">İçerik bulunamadı.</p>
-    } @else if (!content()) {
-      <p class="p-6">Yükleniyor…</p>
-    } @else {
-      <div class="max-w-4xl mx-auto p-6">
-        <div class="text-sm text-dim">{{ formatContentSubjects(content()!.subjects) }} · {{ formatContentGradeLevels(content()!.gradeLevels) }}</div>
-        <h1 class="text-3xl font-bold mt-1">{{ content()!.title }}</h1>
-        @if (content()!.authorName) {
-          <p class="text-sm text-muted">Yazar: {{ content()!.authorName }}</p>
-        }
-
-        <div class="mt-4 flex flex-wrap gap-2">
-          @for (t of content()!.tags || []; track t) {
-            <span class="text-xs bg-panel rounded px-2 py-0.5">{{ t }}</span>
-          }
-        </div>
-
-        @if (content()!.outcomeCodes?.length) {
-          <div class="mt-3">
-            <div class="text-xs text-dim mb-1">Kazanımlar</div>
-            <div class="flex flex-wrap gap-2">
-              @for (code of content()!.outcomeCodes || []; track code) {
-                <a [routerLink]="['/discover']" [queryParams]="{ outcome: code }"
-                  class="text-xs font-mono bg-brand-50 text-brand-800 rounded px-2 py-0.5 hover:bg-brand-100 transition"
-                  title="Bu kazanımdaki diğer içerikler">{{ code }}</a>
-              }
-            </div>
-          </div>
-        }
-
-        @if (content()!.description) {
-          <p class="mt-4 text-muted">{{ content()!.description }}</p>
-        }
-
-        <div class="mt-6 flex gap-3 items-center flex-wrap">
-          @if (content()!.slug) {
-            <a [routerLink]="['/play', content()!.slug]" class="px-4 py-2 rounded-lg da-grad text-white font-semibold">Oyna</a>
-          } @else {
-            <span class="px-4 py-2 rounded-lg da-grad text-white font-semibold opacity-50 cursor-not-allowed" title="İçerik henüz yayınlanmadı">Oyna</span>
-          }
-          <button (click)="like()" class="px-3 py-2 rounded-lg border border-line/15 hover:bg-panel">♥ {{ content()!.likes ?? 0 }}</button>
-          <button (click)="favorite()" class="px-3 py-2 rounded-lg border border-line/15 hover:bg-panel">★ Favori</button>
-          <button (click)="share()" class="px-3 py-2 rounded-lg border border-line/15 hover:bg-panel">Paylaş</button>
-          @if (!content()!.slug) {
-            <span class="text-xs text-amber-700">Bu içerik henüz yayında değil; yayına alındığında oynatılabilir olacak.</span>
-          }
-        </div>
-
-        <h2 class="text-xl font-semibold mt-10 mb-3">Yorumlar</h2>
-        <div class="bg-surface border border-line/15 rounded-lg p-4">
-          <textarea rows="3" placeholder="Yorumunuzu yazın…"
-            [(ngModel)]="newComment"
-            class="w-full px-3 py-2 rounded-lg border border-line/15 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none"></textarea>
-          <div class="text-right mt-2">
-            <button (click)="submitComment()" [disabled]="busy() || !newComment.trim()"
-              class="px-4 py-2 rounded-lg da-grad text-white font-semibold disabled:opacity-50">Gönder</button>
-          </div>
-        </div>
-
-        <ul class="mt-4 space-y-3">
-          @for (c of comments(); track c.id) {
-            <li class="bg-panel border border-line/15 rounded p-3">
-              <p class="text-sm">{{ c.body }}</p>
-              <p class="text-xs text-dim mt-1">{{ formatDate(c.createdAt) }}</p>
-            </li>
-          }
-        </ul>
-
-        @if (similar().length > 0) {
-          <div class="mt-10">
-            <h2 class="text-xl font-semibold mb-4">Buna Benzer İçerikler</h2>
-            <div class="flex overflow-x-auto gap-4 pb-4 snap-x">
-              @for (it of similar(); track it.id) {
-                <a [routerLink]="['/contents', it.slug || it.id]"
-                  class="snap-start shrink-0 w-64 border border-line/15 rounded-lg p-4 hover:shadow transition bg-surface">
-                  <div class="text-xs text-dim mb-1">{{ formatContentSubjects(it.subjects) }} · {{ formatContentGradeLevels(it.gradeLevels) }}</div>
-                  <h3 class="font-semibold text-base line-clamp-2">{{ it.title }}</h3>
-                  @if (it.description) {
-                    <p class="text-sm text-muted mt-2 line-clamp-2">{{ it.description }}</p>
+      <div class="container page"><div class="empty"><svg daIcon="sparkles"></svg><p>İçerik bulunamadı veya henüz yayımlanmadı.</p><a class="btn btn-primary" routerLink="/">Ana sayfaya dön</a></div></div>
+    } @else if (content(); as c) {
+      <div class="layout layout-catalog layout-view">
+        <div class="catalog-top">
+          <div class="side-col">
+            <da-catalog-side [active]="c.type ?? null" />
+            <aside class="card view-info">
+              <div class="vi-head">
+                <span class="vi-type-badge"><da-type-icon [type]="meta().key" />{{ meta().label }}</span>
+                <button type="button" class="fav-btn" [class.on]="fav()" [attr.aria-pressed]="fav()"
+                  [attr.aria-label]="fav() ? 'Favorilerden çıkar' : 'Favorilere ekle'" [attr.title]="fav() ? 'Favorilerden çıkar' : 'Favorilere ekle'"
+                  (click)="toggleFav()"><svg daIcon="heart"></svg></button>
+              </div>
+              <h1>{{ c.title }}</h1>
+              @if (c.description) { <div class="rich"><p>{{ c.description }}</p></div> }
+              <dl class="kv">
+                @for (row of info(); track row[0]) { <dt>{{ row[0] }}</dt><dd>{{ row[1] }}</dd> }
+                @if (c.publishedAt) { <dt>Yayın tarihi</dt><dd>{{ fmtDate(c.publishedAt) }}</dd> }
+              </dl>
+              @if (c.outcomeCodes?.length) {
+                <div class="tags">
+                  @for (code of c.outcomeCodes; track code) {
+                    <a class="tag tg-purple" [routerLink]="meta().route" [queryParams]="{ outcome: code }">{{ code }}</a>
                   }
-                  <div class="text-xs text-dim mt-3 flex gap-3">
-                    <span>👁 {{ it.views ?? 0 }}</span>
-                    <span>♥ {{ it.likes ?? 0 }}</span>
-                  </div>
-                </a>
+                </div>
+              }
+              @if (c.authorName) {
+                <div class="owner">
+                  <a [routerLink]="['/discover']" [queryParams]="{ q: c.authorName }">
+                    <span class="avatar" style="width:44px;height:44px;background:#6366f1;font-size:17px">{{ initials(c.authorName) }}</span>
+                    <span><small>Hazırlayan</small><b>{{ c.authorName }}</b></span>
+                  </a>
+                </div>
+              }
+            </aside>
+          </div>
+          <div class="layout-main">
+            <div class="view-grid">
+              @if (c.slug) {
+                <section class="card view-main"><da-player [slug]="c.slug" [contentId]="contentId()" [title]="c.title" /></section>
+              } @else {
+                <div class="notice"><svg daIcon="info"></svg> Bu içerik henüz yayında değil; oynatıcı yayımlandıktan sonra açılır.</div>
               }
             </div>
+            <section class="card pad comment-box">
+              <h2>Yorumlar</h2>
+              @if (signedIn()) {
+                <form class="form" (ngSubmit)="submitComment()">
+                  <label class="fld"><span class="sr-only">Yorumunuz</span>
+                    <textarea name="comment" rows="3" maxlength="1000" placeholder="İçerik hakkındaki düşüncelerinizi paylaşın…" [(ngModel)]="newComment"></textarea></label>
+                  <div class="actions-bar"><button class="btn btn-primary btn-sm" type="submit" [disabled]="busy() || !newComment.trim()"><svg daIcon="send"></svg>Gönder</button></div>
+                </form>
+              } @else {
+                <p class="muted">Yorum yazmak için <a routerLink="/login" [queryParams]="{ returnUrl: '/contents/' + c.slug }">giriş yapın</a>.</p>
+              }
+              @for (m of comments(); track m.id) {
+                <div class="rr-head"><small class="muted">{{ fmtDate(m.createdAt, true) }}</small></div>
+                <p>{{ m.body }}</p>
+              } @empty {
+                <p class="muted">Henüz yorum yok.</p>
+              }
+            </section>
           </div>
+        </div>
+        @if (similar().length) {
+          <section class="section">
+            <div class="home-yeni-head"><h2 class="home-yeni-title">Benzer İçerikler</h2><span class="home-yeni-line"></span></div>
+            <div class="grid grid-5">@for (s of similar(); track s.id) { <da-content-card [item]="s" /> }</div>
+          </section>
         }
       </div>
     }
@@ -124,73 +101,95 @@ interface Comment { id: string; body: string; userId: string; createdAt: string;
 export class ContentDetailComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthStore);
+  private readonly favorites = inject(FavoritesService);
+  private readonly toast = inject(ToastService);
 
-  readonly formatContentSubjects = formatContentSubjects;
-  readonly formatContentGradeLevels = formatContentGradeLevels;
-
-  readonly content = signal<ContentDetail | null>(null);
+  readonly fmtDate = fmtDate;
+  readonly signedIn = this.auth.isAuthenticated;
+  readonly content = signal<SearchDoc | null>(null);
   readonly notFound = signal(false);
   readonly comments = signal<Comment[]>([]);
-  readonly similar = signal<ContentDetail[]>([]);
+  readonly similar = signal<CardItem[]>([]);
   readonly busy = signal(false);
   newComment = '';
 
+  readonly meta = computed(() => typeMeta(this.content()?.type));
+  readonly contentId = computed(() => { const c = this.content(); return c ? c.contentId ?? c.id : null; });
+  readonly fav = computed(() => { const id = this.contentId(); return !!id && this.favorites.ids().has(id); });
+  readonly info = computed<Array<[string, string]>>(() => {
+    const c = this.content();
+    if (!c) return [];
+    const rows: Array<[string, string]> = [];
+    const stage = stageOf(c.gradeLevels);
+    if (stage) rows.push(['Kademe', stage]);
+    if (c.gradeLevels?.length) rows.push(['Sınıf', c.gradeLevels.map(gradeLabel).join(', ')]);
+    if (c.subjects?.length) rows.push(['Ders', c.subjects.join(', ')]);
+    if (c.tags?.length) rows.push(['Etiketler', c.tags.join(', ')]);
+    return rows;
+  });
+
   ngOnInit(): void {
+    this.favorites.ensureLoaded();
     this.route.paramMap.subscribe((p) => {
       const slug = p.get('slug');
       if (!slug) return;
-      const isGuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
-      const path = isGuid ? `/contents/${slug}` : `/search/contents/${slug}`;
       this.notFound.set(false);
-      this.api.get<ContentDetail>(path).subscribe({
-        next: (data) => { this.content.set(data); this.loadComments(data.id); this.loadSimilar(data.id); },
+      this.content.set(null);
+      // Kimlikle gelen bağlantılar (ör. bildirimler) içerik servisinden, slug'lar arama dizininden okunur.
+      const isGuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
+      const path = isGuid ? `/contents/${slug}` : `/search/contents/${encodeURIComponent(slug)}`;
+      this.api.get<SearchDoc>(path).subscribe({
+        next: (data) => {
+          this.content.set(data);
+          const id = data.contentId ?? data.id;
+          this.loadComments(id);
+          this.loadSimilar(id);
+        },
         error: () => this.notFound.set(true),
       });
     });
   }
 
   private loadComments(id: string): void {
-    this.api.get<Comment[]>(`/contents/${id}/comments`).subscribe({ next: (data) => this.comments.set(data) });
+    this.api.get<Comment[]>(`/contents/${id}/comments`).subscribe({ next: (data) => this.comments.set(data ?? []) });
   }
 
   private loadSimilar(id: string): void {
-    this.api.get<{ items: ContentDetail[] }>(`/search/contents/${id}/similar`).subscribe({
-      next: (data) => this.similar.set(data.items || []),
+    this.api.get<{ items: SearchDoc[] }>(`/search/more-like-this/${id}`).subscribe({
+      next: (data) => this.similar.set((data?.items ?? []).filter((d) => (d.contentId ?? d.id) !== id).slice(0, 5).map(toCard)),
+      error: () => this.similar.set([]),
     });
   }
 
-  like(): void {
-    const c = this.content();
-    if (!c) return;
-    this.api.post(`/contents/${c.id}/like`, {}).subscribe({
-      next: () => this.content.set({ ...c, likes: (c.likes ?? 0) + 1 }),
+  toggleFav(): void {
+    const id = this.contentId();
+    if (!id) return;
+    if (!this.signedIn()) {
+      this.toast.show('Favorilere eklemek için giriş yapın.', 'info');
+      this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    this.favorites.toggle(id).subscribe({
+      next: (on) => this.toast.show(on ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.', 'success'),
+      error: () => this.toast.show('İşlem şu anda yapılamadı.', 'error'),
     });
-  }
-
-  favorite(): void {
-    const c = this.content();
-    if (!c) return;
-    this.api.post(`/contents/${c.id}/favorite`, {}).subscribe();
   }
 
   submitComment(): void {
-    const c = this.content();
-    if (!c || !this.newComment.trim()) return;
+    const id = this.contentId();
+    const body = this.newComment.trim();
+    if (!id || !body) return;
     this.busy.set(true);
-    this.api.post<Comment>(`/contents/${c.id}/comments`, { body: this.newComment }).subscribe({
+    this.api.post<Comment>(`/contents/${id}/comments`, { body }).subscribe({
       next: (data) => { this.comments.set([data, ...this.comments()]); this.newComment = ''; this.busy.set(false); },
-      error: () => this.busy.set(false),
+      error: () => { this.busy.set(false); this.toast.show('Yorum gönderilemedi.', 'error'); },
     });
   }
 
-  share(): void {
-    const url = window.location.href;
-    const title = this.content()?.title ?? '';
-    if (navigator.share) navigator.share({ title, url }).catch(() => undefined);
-    else navigator.clipboard.writeText(url).catch(() => undefined);
-  }
-
-  formatDate(iso: string): string {
-    return new Date(iso).toLocaleString('tr-TR');
+  initials(name: string): string {
+    const p = name.split(/\s+/).filter(Boolean);
+    return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toLocaleUpperCase('tr');
   }
 }

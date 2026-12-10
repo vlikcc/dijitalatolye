@@ -1,240 +1,212 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '@core/api/api.service';
-import { ContentType, formatContentGradeLevels, formatContentSubjects } from '@core/api/contracts';
-
-type ContentStatus =
-  | 'Draft' | 'GuardScanning' | 'Submitted' | 'AIReviewing' | 'AIReviewed' | 'EditorReviewing'
-  | 'Approved' | 'Rejected' | 'RevisionRequested' | 'AutoRejected'
-  | 'Published' | 'Unpublished';
+import { ContentState, ContentType } from '@core/api/contracts';
+import { AccountSideComponent } from '@layouts/shell/account-side.component';
+import { IconDirective } from '@shared/ui/icon.directive';
+import { TypeIconComponent } from '@shared/ui/type-icon.component';
+import { SelectFieldComponent, SelectOption } from '@shared/ui/form-bits.component';
+import { ConfirmService } from '@shared/ui/confirm.service';
+import { ToastService } from '@shared/ui/toast.service';
+import { statusBadge } from '@shared/ui/status';
+import { STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, stageClass, stageOf } from '@shared/ui/atolye';
 
 interface ContentItem {
   id: string;
   title: string;
+  slug?: string | null;
   type?: ContentType;
-  status: ContentStatus;
+  status: ContentState;
   autoRejectReason?: string | null;
   updatedAt: string;
-  grade?: string;
   subjects?: string[];
   gradeLevels?: number[];
+  hasCover?: boolean;
 }
 
-const TYPE_FILTERS: ReadonlyArray<{ value: ContentType | null; label: string }> = [
-  { value: null, label: 'Tümü' },
-  { value: 'Game', label: 'Oyun' },
-  { value: 'DigitalContent', label: 'Dijital İçerik' },
-  { value: 'EBook', label: 'e-Kitap' },
-];
+/** Sekme sırası prototipteki TYPE_ORDER: oyun, e-kitap, ders içeriği. */
+const TABS: ContentType[] = ['Game', 'EBook', 'DigitalContent'];
+const KEY_TO_TYPE: Record<TypeKey, ContentType> = { game: 'Game', ebook: 'EBook', lesson: 'DigitalContent' };
 
-const TYPE_LABELS: Record<ContentType, string> = {
-  Game: 'Oyun', DigitalContent: 'Dijital İçerik', EBook: 'e-Kitap',
-};
-
+/** Prototipteki AccountPages.myContents — İçeriklerim. */
 @Component({
   selector: 'da-my-contents',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule, MatProgressSpinnerModule],
+  imports: [RouterLink, AccountSideComponent, IconDirective, TypeIconComponent, SelectFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
   template: `
-    <header class="flex items-center justify-between mb-6">
-      <div>
-        <h1 class="text-2xl font-extrabold text-ink">İçeriklerim</h1>
-        <p class="text-sm text-muted mt-1">Yüklediğiniz tüm içeriklerin durumunu buradan takip edebilirsiniz.</p>
-      </div>
-      <a routerLink="/teacher/contents/new"
-        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl da-grad text-white font-semibold shadow-md shadow-brand-600/20">
-        <mat-icon style="font-size:16px;width:16px;height:16px">add</mat-icon> Yeni içerik
-      </a>
-    </header>
-
-    <div class="flex flex-wrap items-center gap-2 mb-5">
-      @for (f of typeFilters; track f.label) {
-        <button type="button" (click)="setTypeFilter(f.value)"
-          [class]="f.value === typeFilter()
-            ? 'px-3 py-1.5 rounded-full text-sm font-semibold da-grad text-white'
-            : 'px-3 py-1.5 rounded-full text-sm font-medium bg-panel text-muted hover:text-ink'">
-          {{ f.label }}
-        </button>
-      }
-    </div>
-
-    @if (loading()) {
-      <div class="rounded-2xl bg-surface border border-line/10 p-12 flex flex-col items-center text-dim">
-        <mat-spinner diameter="24" color="primary"></mat-spinner>
-        <p class="mt-3 text-sm">İçerikleriniz yükleniyor…</p>
-      </div>
-    } @else if (error()) {
-      <div class="rounded-2xl bg-surface border border-rose-200 p-8 flex items-start gap-3">
-        <mat-icon class="!text-rose-600 mt-0.5" style="font-size:20px;width:20px;height:20px">warning</mat-icon>
-        <div>
-          <p class="font-semibold text-ink">İçerikler yüklenemedi</p>
-          <p class="text-sm text-muted mt-1">Bağlantınızı kontrol edip sayfayı yenileyin.</p>
+    <div class="layout layout-catalog">
+      <div class="catalog-top">
+        <div class="side-col">
+          <da-account-side />
+          <a class="btn btn-primary side-cta" routerLink="/teacher/contents/new" [queryParams]="{ type: meta().key }"><svg daIcon="plus"></svg>Yeni İçerik Ekle</a>
         </div>
-      </div>
-    } @else if (items().length === 0) {
-      <div class="rounded-2xl bg-surface border border-dashed border-brand-200 p-12 text-center">
-        <div class="inline-flex w-12 h-12 rounded-xl bg-brand-50 text-brand-700 items-center justify-center">
-          <mat-icon style="font-size:24px;width:24px;height:24px">description</mat-icon>
-        </div>
-        <h2 class="mt-4 font-semibold text-ink">Henüz içerik yüklemediniz</h2>
-        <p class="mt-1 text-sm text-muted">İlk interaktif içeriğinizi 5 dakikada yayına hazırlayabilirsiniz.</p>
-        <a routerLink="/teacher/contents/new"
-          class="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl da-grad text-white font-semibold">
-          <mat-icon style="font-size:16px;width:16px;height:16px">add</mat-icon> İlk içeriği yükle
-        </a>
-      </div>
-    } @else {
-      <div class="rounded-2xl bg-surface border border-line/10 overflow-hidden">
-        <table class="w-full text-sm">
-          <thead class="bg-panel text-muted text-left">
-            <tr>
-              <th class="px-4 py-3 font-semibold">Başlık</th>
-              <th class="px-4 py-3 font-semibold">Tür</th>
-              <th class="px-4 py-3 font-semibold">Sınıf / Ders</th>
-              <th class="px-4 py-3 font-semibold">Durum</th>
-              <th class="px-4 py-3 font-semibold">Son güncelleme</th>
-              <th class="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line/10">
-            @for (c of items(); track c.id) {
-              <tr class="hover:bg-brand-50/40">
-                <td class="px-4 py-3 font-medium text-ink">{{ c.title }}</td>
-                <td class="px-4 py-3 text-muted">{{ typeLabel(c.type) }}</td>
-                <td class="px-4 py-3 text-muted">{{ formatGradeSubjects(c) }}</td>
-                <td class="px-4 py-3">
-                  <span [class]="badgeClass(c.status)" [title]="c.status === 'AutoRejected' ? (c.autoRejectReason || '') : ''">
-                    <mat-icon style="font-size:14px;width:14px;height:14px">{{ badgeIcon(c.status) }}</mat-icon>
-                    {{ badgeLabel(c.status) }}
-                  </span>
-                  @if (c.status === 'AutoRejected' && c.autoRejectReason) {
-                    <p class="mt-1 text-xs text-rose-700 max-w-xs">{{ c.autoRejectReason }}</p>
-                  }
-                </td>
-                <td class="px-4 py-3 text-muted">{{ formatDate(c.updatedAt) }}</td>
-                <td class="px-4 py-3 text-right">
-                  <div class="inline-flex items-center gap-3">
-                    @if (c.status === 'RevisionRequested') {
-                      <button (click)="revise(c.id)" class="inline-flex items-center gap-1 text-amber-700 font-medium hover:text-amber-800">
-                        <mat-icon style="font-size:14px;width:14px;height:14px">refresh</mat-icon> Revize et
-                      </button>
-                    }
-                    @if (canEdit(c.status)) {
-                      <a [routerLink]="['/teacher/contents', c.id, 'edit']" class="inline-flex items-center gap-1 text-brand-700 font-medium hover:text-brand-800">
-                        <mat-icon style="font-size:14px;width:14px;height:14px">edit</mat-icon> Düzenle
-                      </a>
-                    }
-                    @if (canDelete(c.status)) {
-                      <button (click)="remove(c)" [disabled]="busy()" class="inline-flex items-center gap-1 text-rose-700 font-medium hover:text-rose-800 disabled:opacity-50">
-                        <mat-icon style="font-size:14px;width:14px;height:14px">delete</mat-icon> Sil
-                      </button>
-                    }
-                    <a [routerLink]="['/teacher/contents', c.id]" class="text-brand-700 font-medium hover:text-brand-800">Detay →</a>
-                  </div>
-                </td>
-              </tr>
+        <div class="catalog-top-main">
+          <div class="page-banner"><div class="pb-text"><h1>İçeriklerim</h1><p>Oluşturduğunuz içerikleri burada görüntüleyebilir ve yönetebilirsiniz.</p></div><img class="pb-art" src="assets/atolye/banner.png" alt="" /></div>
+          <div class="tabs-row"><div class="tabs" role="tablist">
+            @for (t of tabs; track t) {
+              <button type="button" role="tab" class="tab" [class.active]="tab() === t" [attr.aria-selected]="tab() === t" (click)="setTab(t)">
+                <svg [daIcon]="typeMeta[t].icon"></svg>{{ typeMeta[t].plural }}<b>{{ count(t) }}</b></button>
             }
-          </tbody>
-        </table>
+          </div></div>
+          <div class="toolbar">
+            <label class="search-box"><svg daIcon="search"></svg><input type="search" placeholder="İçeriklerimde ara..." aria-label="İçeriklerimde ara" (input)="q.set($any($event.target).value.trim())" /></label>
+            <label class="sort"><span class="sr-only">Sıralama</span><select (change)="sort.set($any($event.target).value)"><option value="new">En Yeni</option><option value="old">En Eski</option></select></label>
+          </div>
+          <div class="filters card filters-{{ meta().key }}" [style.--cols]="meta().key === 'lesson' ? 3 : null">
+            <da-select-field fieldId="mf-kademe" label="Kademe" ic="cap" [options]="stageOptions" [value]="kademe()" (changed)="kademe.set($event); sinif.set(''); ders.set('')" />
+            @if (meta().key === 'lesson') {
+              <da-select-field fieldId="mf-sinif" label="Sınıf" ic="users" [options]="gradeOptions()" [value]="sinif()" [disabled]="!kademe()" (changed)="sinif.set($event)" />
+            }
+            @if (meta().key !== 'ebook') {
+              <da-select-field fieldId="mf-ders" label="Ders" ic="book" [options]="subjectOptions()" [value]="ders()" (changed)="ders.set($event)" />
+            }
+          </div>
+        </div>
       </div>
-    }
+      <div class="grid grid-5" id="mc-grid">
+        @for (c of list(); track c.id) {
+          <article class="card ccard mycard" [id]="'card-' + c.id">
+            <div class="ccard-top">
+              <div class="ccard-head">
+                <span class="status {{ badge(c).cls }}" [attr.title]="c.autoRejectReason || null"><i></i>{{ badge(c).label }}</span>
+                <a class="ccard-action-btn" [routerLink]="viewLink(c)">Önizle</a>
+              </div>
+              <div class="ccard-frame">
+                <div class="ccard-cover cover-{{ meta().key }}">
+                  <a [routerLink]="viewLink(c)" tabindex="-1" aria-hidden="true"><img [src]="c.hasCover && !failedCovers().has(c.id) ? coverUrl(c.id) : meta().cover" [alt]="c.title" loading="lazy" (error)="coverFailed(c.id)" /></a>
+                </div>
+              </div>
+            </div>
+            <div class="ccard-body">
+              <h3><a [routerLink]="viewLink(c)">{{ c.title }}</a></h3>
+              <div class="ccard-type-row"><span class="ccard-type-badge type-{{ meta().key }}"><da-type-icon [type]="meta().key" /><span>{{ meta().label }}</span></span></div>
+              <div class="tags">
+                @if (stage(c); as s) { <span class="tag {{ stageCls(s) }}">{{ s }}</span> }
+                @if (c.gradeLevels?.length === 1 && c.gradeLevels![0] > 0) { <span class="tag tg-blue">{{ gradeLabel(c.gradeLevels![0]) }}</span> }
+                @if (c.subjects?.[0]; as s) { <span class="tag tg-teal">{{ s }}</span> }
+              </div>
+              @if (c.status === 'AutoRejected' && c.autoRejectReason) { <p class="clamp">{{ c.autoRejectReason }}</p> }
+              <div class="card-actions">
+                @if (c.status === 'RevisionRequested') {
+                  <a class="act act-mail" [routerLink]="['/teacher/contents', c.id]" aria-label="Editör notunu oku" title="Editör Notu"><svg daIcon="mail"></svg><i class="dot"></i></a>
+                  <button type="button" class="act act-edit" aria-label="Revize et" title="Revize et" (click)="revise(c)"><svg daIcon="refresh"></svg></button>
+                }
+                <a class="act act-view" [routerLink]="viewLink(c)" aria-label="Görüntüle" title="Görüntüle"><svg daIcon="eye"></svg></a>
+                @if (canEdit(c.status)) {
+                  <a class="act act-edit" [routerLink]="['/teacher/contents', c.id, 'edit']" aria-label="Düzenle" title="Düzenle"><svg daIcon="pencil"></svg></a>
+                }
+                @if (canDelete(c.status)) {
+                  <button type="button" class="act act-del" aria-label="Sil" title="Sil" [disabled]="busy()" (click)="remove(c)"><svg daIcon="trash"></svg></button>
+                }
+              </div>
+            </div>
+          </article>
+        } @empty {
+          @if (!loading()) {
+            <div class="empty"><svg daIcon="sparkles"></svg>
+              <p>{{ error() ? 'İçerikler yüklenemedi. Lütfen sayfayı yenileyin.' : 'Bu sekmede gösterilecek ' + meta().label.toLocaleLowerCase('tr') + ' yok.' }}</p></div>
+          }
+        }
+      </div>
+    </div>
   `,
 })
 export class MyContentsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly confirm = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
+
+  readonly tabs = TABS;
+  readonly typeMeta = TYPE_META;
+  readonly gradeLabel = gradeLabel;
+  readonly coverUrl = coverUrl;
+  /** Yüklenemeyen kapaklar varsayılan görsele düşer. */
+  readonly failedCovers = signal<ReadonlySet<string>>(new Set());
+  readonly stageCls = stageClass;
+  readonly stageOptions: SelectOption[] = STAGES.map((s) => ({ value: s, label: s }));
 
   readonly items = signal<ContentItem[]>([]);
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly busy = signal(false);
-  readonly typeFilter = signal<ContentType | null>(null);
-  readonly typeFilters = TYPE_FILTERS;
+  readonly tab = signal<ContentType>(KEY_TO_TYPE[this.route.snapshot.queryParamMap.get('tab') as TypeKey] ?? 'Game');
+  readonly q = signal('');
+  readonly sort = signal<'new' | 'old'>('new');
+  readonly kademe = signal('');
+  readonly sinif = signal('');
+  readonly ders = signal('');
+
+  readonly meta = computed(() => TYPE_META[this.tab()]);
+  readonly gradeOptions = computed<SelectOption[]>(() => (STAGE_GRADES[this.kademe()] ?? []).map((g) => ({ value: String(g), label: gradeLabel(g) })));
+  readonly subjectOptions = computed<SelectOption[]>(() => {
+    const set = new Set(this.items().filter((c) => c.type === this.tab()).flatMap((c) => c.subjects ?? []));
+    return [...set].sort((a, b) => a.localeCompare(b, 'tr')).map((s) => ({ value: s, label: s }));
+  });
+
+  readonly list = computed(() => {
+    const q = this.q().toLocaleLowerCase('tr');
+    const [k, g, d] = [this.kademe(), this.sinif(), this.ders()];
+    return this.items()
+      .filter((c) => c.type === this.tab())
+      .filter((c) => !k || stageOf(c.gradeLevels) === k)
+      .filter((c) => !g || (c.gradeLevels ?? []).includes(Number(g)))
+      .filter((c) => !d || (c.subjects ?? []).includes(d))
+      .filter((c) => !q || [c.title, ...(c.subjects ?? [])].join(' ').toLocaleLowerCase('tr').includes(q))
+      .sort((a, b) => this.sort() === 'old' ? a.updatedAt.localeCompare(b.updatedAt) : b.updatedAt.localeCompare(a.updatedAt));
+  });
 
   ngOnInit(): void { this.load(); }
 
-  setTypeFilter(value: ContentType | null): void {
-    if (this.typeFilter() === value) return;
-    this.typeFilter.set(value);
-    this.load();
+  coverFailed(id: string): void { this.failedCovers.update((s) => new Set(s).add(id)); }
+
+  count(t: ContentType): number { return this.items().filter((c) => c.type === t).length; }
+
+  setTab(t: ContentType): void {
+    this.tab.set(t);
+    this.kademe.set(''); this.sinif.set(''); this.ders.set('');
+    this.router.navigate([], { relativeTo: this.route, queryParams: { tab: TYPE_META[t].key }, replaceUrl: true });
   }
 
-  typeLabel(t?: ContentType): string { return t ? TYPE_LABELS[t] : '—'; }
+  stage(c: ContentItem): string | null { return stageOf(c.gradeLevels); }
+  badge(c: ContentItem): { label: string; cls: string } { return statusBadge(c.status); }
 
-  formatGradeSubjects(c: ContentItem): string {
-    const grades = c.gradeLevels?.length
-      ? formatContentGradeLevels(c.gradeLevels)
-      : (c.grade ?? '—');
-    const subjects = formatContentSubjects(c.subjects);
-    return subjects === '—' ? grades : `${grades} • ${subjects}`;
+  /** Yayındaki içerik herkese açık sayfada, diğerleri öğretmen detayında açılır. */
+  viewLink(c: ContentItem): unknown[] {
+    return c.status === 'Published' && c.slug ? ['/contents', c.slug] : ['/teacher/contents', c.id];
+  }
+
+  canEdit(s: ContentState): boolean { return s === 'Draft' || s === 'RevisionRequested'; }
+  canDelete(s: ContentState): boolean {
+    return s === 'Draft' || s === 'RevisionRequested' || s === 'AutoRejected' || s === 'Rejected';
   }
 
   private load(): void {
     this.loading.set(true);
     this.error.set(false);
-    this.api.get<ContentItem[]>('/contents/mine', { type: this.typeFilter() || undefined }).subscribe({
-      next: (data) => { this.items.set(data); this.loading.set(false); },
+    this.api.get<ContentItem[]>('/contents/mine').subscribe({
+      next: (data) => { this.items.set(data ?? []); this.loading.set(false); },
       error: () => { this.error.set(true); this.loading.set(false); },
     });
   }
 
-  revise(id: string): void {
-    this.api.post(`/contents/${id}/revise`, {}).subscribe({
+  revise(c: ContentItem): void {
+    this.api.post(`/contents/${c.id}/revise`, {}).subscribe({
       next: () => { this.load(); this.router.navigate(['/teacher/contents/new']); },
-      error: () => undefined,
+      error: () => this.toast.show('Revizyon başlatılamadı.', 'error'),
     });
   }
 
-  canEdit(s: ContentStatus): boolean { return s === 'Draft' || s === 'RevisionRequested'; }
-  canDelete(s: ContentStatus): boolean {
-    return s === 'Draft' || s === 'RevisionRequested' || s === 'AutoRejected' || s === 'Rejected';
-  }
-
-  remove(c: ContentItem): void {
-    if (!confirm(`"${c.title}" içeriği silinsin mi? Bu işlem geri alınamaz.`)) return;
+  async remove(c: ContentItem): Promise<void> {
+    const ok = await this.confirm.ask({ title: 'İçeriği sil', text: `“${c.title}” kalıcı olarak silinecek. Bu işlem geri alınamaz.`, okText: 'Sil', danger: true });
+    if (!ok) return;
     this.busy.set(true);
     this.api.delete(`/contents/${c.id}`).subscribe({
-      next: () => { this.busy.set(false); this.load(); },
-      error: () => this.busy.set(false),
+      next: () => { this.busy.set(false); this.toast.show('İçerik silindi.', 'success'); this.load(); },
+      error: () => { this.busy.set(false); this.toast.show('İçerik silinemedi.', 'error'); },
     });
-  }
-
-  badgeClass(s: ContentStatus): string {
-    const base = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ';
-    switch (s) {
-      case 'Draft': case 'Unpublished': return base + 'bg-panel text-muted';
-      case 'GuardScanning': return base + 'bg-sky-50 text-sky-700';
-      case 'Submitted': return base + 'bg-brand-50 text-brand-700';
-      case 'AIReviewing': case 'AIReviewed': return base + 'bg-violet-50 text-violet-700';
-      case 'EditorReviewing': case 'RevisionRequested': return base + 'bg-amber-50 text-amber-700';
-      case 'Approved': case 'Published': return base + 'bg-emerald-50 text-emerald-700';
-      case 'Rejected': case 'AutoRejected': return base + 'bg-rose-50 text-rose-700';
-      default: return base + 'bg-panel text-muted';
-    }
-  }
-
-  badgeLabel(s: ContentStatus): string {
-    return {
-      Draft: 'Taslak', GuardScanning: 'Güvenlik taraması', Submitted: 'Gönderildi', AIReviewing: 'AI inceliyor', AIReviewed: 'AI tamamlandı',
-      EditorReviewing: 'Editörde', Approved: 'Onaylandı', Published: 'Yayında', Rejected: 'Reddedildi',
-      RevisionRequested: 'Revizyon istendi', AutoRejected: 'Otomatik reddedildi', Unpublished: 'Yayından kaldırıldı',
-    }[s] ?? String(s);
-  }
-
-  badgeIcon(s: ContentStatus): string {
-    if (['Approved', 'Published', 'AIReviewed'].includes(s)) return 'check_circle';
-    if (['Rejected', 'AutoRejected'].includes(s)) return 'cancel';
-    if (['RevisionRequested'].includes(s)) return 'warning';
-    if (['AIReviewing', 'EditorReviewing', 'Submitted', 'GuardScanning'].includes(s)) return 'schedule';
-    return 'description';
-  }
-
-  formatDate(iso: string): string {
-    try { return new Date(iso).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' }); }
-    catch { return iso; }
   }
 }

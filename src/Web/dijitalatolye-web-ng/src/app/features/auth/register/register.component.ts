@@ -1,122 +1,191 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ApiService } from '@core/api/api.service';
+import { IconDirective } from '@shared/ui/icon.directive';
+import { ToastService } from '@shared/ui/toast.service';
+import { LegalModalComponent } from '@features/public/legal/legal-modal.component';
+import { LegalKey } from '@features/public/legal/legal-docs';
+import { extractApiError, startGoogleSignIn } from '../auth-helpers';
 
+/** Prototipteki PublicPages.register — kayıt ekranı. */
 @Component({
   selector: 'da-register',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatIconModule, MatProgressSpinnerModule],
+  imports: [FormsModule, RouterLink, IconDirective, LegalModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
   template: `
-    <section class="relative min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 overflow-hidden">
-      <div class="absolute inset-0 da-dream-bg" aria-hidden="true"></div>
-      <div class="absolute -top-32 -right-32 w-96 h-96 bg-brand-200/40 rounded-full blur-3xl" aria-hidden="true"></div>
-      <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-accent-200/40 rounded-full blur-3xl" aria-hidden="true"></div>
-
-      <div class="relative w-full max-w-md">
-        <div class="rounded-2xl border border-line/15 bg-surface shadow-xl shadow-brand-900/5 p-8">
-          <div class="flex items-center gap-2 mb-6">
-            <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg da-grad text-white">
-              <mat-icon class="!text-white" style="font-size:18px;width:18px;height:18px">auto_awesome</mat-icon>
-            </span>
-            <span class="text-sm font-semibold text-brand-700">DijitalAtölye</span>
-          </div>
-          <h1 class="text-2xl font-extrabold text-ink">Ücretsiz hesap oluşturun</h1>
-          <p class="mt-1 text-sm text-muted">5 dakikada kayıt olun, ilk içeriğinizi yayına hazırlayın.</p>
-
-          <form (ngSubmit)="onSubmit()" class="mt-6 space-y-4">
-            <label class="block">
-              <span class="text-xs font-semibold text-muted">Görünen ad</span>
-              <div class="mt-1 relative">
-                <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 !text-dim" style="font-size:16px;width:16px;height:16px">person</mat-icon>
-                <input type="text" required [(ngModel)]="displayName" name="displayName" placeholder="Ayşe Yılmaz" autocomplete="name"
-                  class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-line/15 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition" />
-              </div>
-            </label>
-            <label class="block">
-              <span class="text-xs font-semibold text-muted">E-posta</span>
-              <div class="mt-1 relative">
-                <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 !text-dim" style="font-size:16px;width:16px;height:16px">mail</mat-icon>
-                <input type="email" required [(ngModel)]="email" name="email" placeholder="ornek@meb.gov.tr" autocomplete="email"
-                  class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-line/15 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition" />
-              </div>
-            </label>
-            <label class="block">
-              <span class="text-xs font-semibold text-muted">Şifre</span>
-              <div class="mt-1 relative">
-                <mat-icon class="absolute left-3 top-1/2 -translate-y-1/2 !text-dim" style="font-size:16px;width:16px;height:16px">lock</mat-icon>
-                <input type="password" required [(ngModel)]="password" name="password" placeholder="En az 8 karakter" autocomplete="new-password"
-                  class="w-full pl-9 pr-3 py-2.5 rounded-lg border border-line/15 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition" />
-              </div>
-              @if (password.length > 0) {
-                <p [class]="passwordValid() ? 'mt-1 text-xs inline-flex items-center gap-1 text-emerald-700' : 'mt-1 text-xs inline-flex items-center gap-1 text-dim'">
-                  <mat-icon style="font-size:14px;width:14px;height:14px">check_circle</mat-icon> En az 8 karakter
+        <section class="reg-hero">
+          <div class="reg-inner">
+            <div class="reg-left">
+              <div class="reg-welcome">
+                <h1 class="reg-welcome-title">
+                  <span class="reg-welcome-dark">Dijital Atölye’ye</span>
+                  <span class="reg-welcome-script-wrap">
+                    <span class="reg-welcome-script">Hoş Geldiniz!</span>
+                    <svg class="reg-swoosh reg-swoosh-lg" viewBox="0 0 180 24" aria-hidden="true">
+                      <path d="M8 14 C 55 6, 120 4, 172 5" stroke="#ffb400" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+                      <path d="M28 20 C 75 14, 130 12, 165 12" stroke="#ffb400" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                    </svg>
+                  </span>
+                </h1>
+                <p class="reg-welcome-sub">
+                  Eğlenerek öğren,<br>dijital dünyada keşfet!
+                  <svg class="reg-swoosh reg-swoosh-sm" viewBox="0 0 130 14" aria-hidden="true">
+                    <path d="M6 10 C 45 4, 90 3, 124 6" stroke="#ffb400" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                  </svg>
                 </p>
-              }
-            </label>
-            <label class="block">
-              <span class="text-xs font-semibold text-muted">Rol</span>
-              <select [(ngModel)]="role" name="role"
-                class="mt-1 w-full px-3 py-2.5 rounded-lg border border-line/15 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none transition">
-                <option value="Teacher">Öğretmen</option>
-                <option value="Student">Öğrenci</option>
-              </select>
-            </label>
+              </div>
+            </div>
 
-            @if (error()) {
-              <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ error() }}</div>
-            }
-            <p class="text-xs text-dim">
-              Kayıt olarak <a routerLink="/kvkk" class="text-brand-700 hover:text-brand-800 underline">KVKK aydınlatma metnini</a> okuduğunuzu kabul edersiniz.
-            </p>
+            <div class="reg-card">
+              <div class="reg-card-head">
+                <span class="reg-head-badge" aria-hidden="true">
+                  <svg viewBox="0 0 36 36">
+                    <circle cx="16" cy="12" r="5" fill="#ffffff"/>
+                    <path d="M7.5 26c0-4.4 3.8-8 8.5-8s8.5 3.6 8.5 8v1.5H7.5V26z" fill="#ffffff"/>
+                    <path d="M26 17v6M23 20h6" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <h2>Kayıt Ol</h2>
+              </div>
+              <p class="reg-card-sub">Hemen kayıt olarak dijital oyun dünyasına katılın,<br>eğitim dolu maceraya başlayın!</p>
 
-            <button type="submit" [disabled]="loading()"
-              class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl da-grad text-white font-semibold shadow-md shadow-brand-600/20 disabled:opacity-60 transition">
-              @if (loading()) {
-                <mat-spinner diameter="16" color="accent"></mat-spinner>
-              } @else {
-                <mat-icon style="font-size:16px;width:16px;height:16px">arrow_forward</mat-icon>
-              }
-              {{ loading() ? 'Hesap oluşturuluyor...' : 'Kayıt Ol' }}
-            </button>
-          </form>
+              <form id="reg-form" class="reg-form" novalidate (ngSubmit)="onSubmit()">
+                <p class="form-error" role="alert" [hidden]="!error()">{{ error() }}</p>
 
-          <p class="mt-6 text-sm text-center text-muted">
-            Zaten hesabınız var mı? <a routerLink="/login" class="font-semibold text-brand-700 hover:text-brand-800">Giriş yapın</a>
-          </p>
-        </div>
-      </div>
-    </section>
+                <label class="reg-field">
+                  <span class="reg-field-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4.5 20c0-3.8 3.4-6.8 7.5-6.8s7.5 3 7.5 6.8v1H4.5v-1z" fill="currentColor"/></svg>
+                  </span>
+                  <input id="fullname" name="fullname" type="text" placeholder="Adınız Soyadınız" autocomplete="name" required [(ngModel)]="fullName" />
+                </label>
+
+                <label class="reg-field">
+                  <span class="reg-field-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4.2l-8 5-8-5V6l8 5 8-5v2.2z"/></svg>
+                  </span>
+                  <input id="email" name="email" type="email" placeholder="E-posta Adresiniz" autocomplete="email" required [(ngModel)]="email" />
+                </label>
+
+                <label class="reg-field">
+                  <span class="reg-field-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 11c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
+                  </span>
+                  <input id="password" name="password" [type]="showPw() ? 'text' : 'password'" placeholder="Şifre Oluşturun" autocomplete="new-password" required minlength="8" [(ngModel)]="password" />
+                  <button type="button" class="reg-pw-toggle" [attr.aria-label]="showPw() ? 'Şifreyi gizle' : 'Şifreyi göster'" (click)="showPw.set(!showPw())"><svg [daIcon]="showPw() ? 'eye' : 'eyeOff'"></svg></button>
+                </label>
+
+                <label class="reg-field">
+                  <span class="reg-field-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 11c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
+                  </span>
+                  <input id="password2" name="password2" [type]="showPw2() ? 'text' : 'password'" placeholder="Şifrenizi Tekrar Girin" autocomplete="new-password" required [(ngModel)]="password2" />
+                  <button type="button" class="reg-pw-toggle" [attr.aria-label]="showPw2() ? 'Şifreyi gizle' : 'Şifreyi göster'" (click)="showPw2.set(!showPw2())"><svg [daIcon]="showPw2() ? 'eye' : 'eyeOff'"></svg></button>
+                </label>
+
+
+                <label class="reg-field">
+                  <span class="reg-field-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3zm-6.8 9.9V17c0 .6.3 1.1.8 1.4C7.4 19.4 9.6 20 12 20s4.6-.6 6-1.6c.5-.3.8-.8.8-1.4v-4.1L12 16.6l-6.8-3.7z"/></svg>
+                  </span>
+                  <select id="role" name="role" aria-label="Hesap türü" [(ngModel)]="role">
+                    <option value="Teacher">Öğretmen hesabı</option>
+                    <option value="Student">Öğrenci hesabı</option>
+                  </select>
+                </label>
+
+                <label class="reg-terms">
+                  <input type="checkbox" id="terms" name="terms" [(ngModel)]="terms" />
+                  <span><a [routerLink]="['/agreements', 'kullanim']" (click)="openDoc($event, 'kullanim')">Kullanım koşullarını</a>, <a [routerLink]="['/agreements', 'gizlilik']" (click)="openDoc($event, 'gizlilik')">gizlilik politikasını</a> ve <a [routerLink]="['/agreements', 'lisans']" (click)="openDoc($event, 'lisans')">lisans sözleşmesini</a> okudum, kabul ediyorum.</span>
+                </label>
+
+                <button class="reg-submit-btn" type="submit" [disabled]="loading()">
+                  <svg class="reg-submit-ic" viewBox="0 0 28 24" aria-hidden="true">
+                    <circle cx="10" cy="7" r="4" fill="#ffffff"/>
+                    <path d="M2.5 19.5c0-3.6 3.3-6.5 7.5-6.5s7.5 2.9 7.5 6.5V21h-15v-1.5z" fill="#ffffff"/>
+                    <path d="M21.5 10.5v6M18.5 13.5h6" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+                  </svg>
+                  <span>{{ loading() ? 'Hesap oluşturuluyor…' : 'Kayıt Ol' }}</span>
+                </button>
+              </form>
+
+              <div class="reg-divider"><span>veya</span></div>
+
+              <div class="reg-social-row">
+                <button type="button" class="reg-social-btn" (click)="google()">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+                    <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+                    <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.6-.4-2.5s.2-1.7.4-2.5L1.6 7C.6 9 0 11.2 0 13.5s.6 4.5 1.6 6.5l3.7-2.9z" transform="translate(0 -1.2)"/>
+                    <path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.7-2.9c-1 .7-2.2 1.1-3.6 1.1-3.1 0-5.8-2.1-6.7-5l-3.7 2.9C3.5 20.4 7.4 23 12 23z"/>
+                  </svg>
+                  <span>Google ile Devam Et</span>
+                </button>
+                <button type="button" class="reg-social-btn" (click)="soon('Microsoft')">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="2" width="9.2" height="9.2" fill="#F25022"/>
+                    <rect x="12.8" y="2" width="9.2" height="9.2" fill="#7FBA00"/>
+                    <rect x="2" y="12.8" width="9.2" height="9.2" fill="#00A4EF"/>
+                    <rect x="12.8" y="12.8" width="9.2" height="9.2" fill="#FFB900"/>
+                  </svg>
+                  <span>Microsoft ile Devam Et</span>
+                </button>
+              </div>
+
+              <p class="reg-bottom-login">Zaten hesabınız var mı? <a routerLink="/login">Giriş Yap</a></p>
+            </div>
+          </div>
+        </section>
+    @if (doc(); as d) { <da-legal-modal [doc]="d" (closed)="doc.set(null)" /> }
   `,
 })
 export class RegisterComponent {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
+  fullName = '';
   email = '';
-  displayName = '';
   password = '';
-  role = 'Teacher';
+  password2 = '';
+  role: 'Teacher' | 'Student' = 'Teacher';
+  terms = false;
+  readonly showPw = signal(false);
+  readonly showPw2 = signal(false);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  readonly passwordValid = computed(() => this.password.length >= 8);
+  readonly doc = signal<LegalKey | null>(null);
+
+  openDoc(e: Event, key: LegalKey): void {
+    e.preventDefault();
+    this.doc.set(key);
+  }
 
   onSubmit(): void {
-    if (!this.passwordValid()) { this.error.set('Şifre en az 8 karakter olmalı.'); return; }
+    const full = this.fullName.trim().replace(/\s+/g, ' ');
+    const pw = this.password;
+    if (!full) return this.fail('Adınız ve soyadınız alanını doldurun.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)) return this.fail('Geçerli bir e-posta adresi girin.');
+    if (pw.length < 8 || !/[a-zA-ZçğıöşüÇĞİÖŞÜ]/.test(pw) || !/\d/.test(pw)) return this.fail('Şifre en az 8 karakter olmalı; harf ve rakam içermelidir.');
+    if (pw !== this.password2) return this.fail('Şifreler eşleşmiyor.');
+    if (!this.terms) return this.fail('Devam etmek için Kullanım Koşullarını, Gizlilik Politikasını ve Lisans Sözleşmesini onaylayın.');
     this.loading.set(true);
     this.error.set(null);
-    this.api.post('/auth/register', { email: this.email, displayName: this.displayName, password: this.password, role: this.role }).subscribe({
+    this.api.post('/auth/register', { email: this.email.trim(), displayName: full, password: pw, role: this.role }).subscribe({
       next: () => this.router.navigate(['/login'], { queryParams: { registered: '1' } }),
       error: (err) => {
-        const r = (err as { error?: { detail?: string; title?: string; message?: string } })?.error;
-        this.error.set(r?.detail ?? r?.title ?? r?.message ?? 'Kayıt başarısız. Lütfen bilgilerinizi kontrol edin.');
+        this.fail(extractApiError(err) ?? 'Kayıt başarısız. Lütfen bilgilerinizi kontrol edin.');
         this.loading.set(false);
       },
       complete: () => this.loading.set(false),
     });
   }
+
+  google(): void { startGoogleSignIn(); }
+
+  soon(provider: string): void { this.toast.show(`${provider} ile giriş yakında aktif olacaktır.`, 'info'); }
+
+  private fail(msg: string): void { this.error.set(msg); }
 }

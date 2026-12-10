@@ -1,0 +1,59 @@
+/*
+ * src/atolye.css tasarım sisteminin Angular'a uyarlanması.
+ * Prototipte üst çubuk, <main> ve alt bilgi doğrudan <body> çocuklarıdır (body flex sütun);
+ * Angular'da araya giren bileşen kabukları düzen dışı bırakılır.
+ */
+da-root { display: contents; }
+
+/* Angular Material bileşenleri tasarım sisteminin yazı tipini kullansın. */
+html {
+  --mat-sys-body-large-font: var(--font);
+  --mdc-typography-body1-font-family: var(--font);
+}
+.mat-mdc-button, .mat-mdc-raised-button, .mat-mdc-outlined-button, .mat-mdc-unelevated-button,
+.mat-mdc-form-field, .mat-mdc-select, .mat-mdc-menu-item, .mat-mdc-dialog-container, .mat-mdc-snack-bar-container {
+  font-family: var(--font) !important;
+}
+
+/* Kayıt formundaki hesap türü seçimi (prototipte yok; giriş alanıyla aynı görünür). */
+.reg-field select {
+  flex: 1;
+  border: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1c2753;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* İçerik sayfasında sağ sütun (oynatıcı + yorumlar) uzadığında sol sütundaki kartlar esnemesin. */
+.layout-view .side-col { align-content: start; }
+
+/* Hesap menüsü prototiptekinden uzun olduğunda (AI Stüdyo, Sınıflarım …) sağdaki başlık/filtre bloğu esnemesin. */
+.catalog-top-main { align-content: start; }
+
+/* İçerik yükleme: katalogdan kazanım seçimi listesi (prototipte karşılığı yok; .fld girişleriyle aynı dil). */
+.outcome-list {
+  max-height: 260px;
+  overflow-y: auto;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1.5px solid #d7dce8;
+  border-radius: 16px;
+  background: #f9fafc;
+  font-size: 13px;
+}
+.tag .link-btn { display: inline-grid; place-items: center; color: inherit; }
+.tag .link-btn .ic { width: 12px; height: 12px; }
+
+/* Editör inceleme: prototipteki değerlendirme penceresinin (review-modal) sayfa hâli. */
+.review-page { padding-bottom: 6px; }
+.review-page .rv-preview > .card { margin: 0; }
+.review-page .rv-side { position: sticky; top: 90px; }
+.llm-rows { list-style: none; padding-left: 0; display: grid; gap: 2px; font-size: 13px; }
+.llm-raw { white-space: pre-wrap; font-size: 12px; background: #f8fafc; padding: 8px; border-radius: 8px; overflow-x: auto; }

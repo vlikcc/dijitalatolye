@@ -8,19 +8,19 @@ export const APP_ROUTES: Routes = [
     loadComponent: () =>
       import('./layouts/public-layout/public-layout.component').then((m) => m.PublicLayoutComponent),
     children: [
-      { path: '', loadComponent: () => import('./features/public/home/home.component').then((m) => m.HomeComponent) },
-      { path: 'about', loadComponent: () => import('./features/public/about/about.component').then((m) => m.AboutComponent) },
-      { path: 'login', loadComponent: () => import('./features/auth/login/login.component').then((m) => m.LoginComponent) },
-      { path: 'register', loadComponent: () => import('./features/auth/register/register.component').then((m) => m.RegisterComponent) },
-      { path: 'verify-email', loadComponent: () => import('./features/auth/verify-email/verify-email.component').then((m) => m.VerifyEmailComponent) },
-      { path: 'forgot-password', loadComponent: () => import('./features/auth/forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent) },
-      { path: 'reset-password', loadComponent: () => import('./features/auth/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent) },
-      { path: 'discover', loadComponent: () => import('./features/public/discover/discover.component').then((m) => m.DiscoverComponent) },
-      { path: 'games', data: { type: 'Game' }, loadComponent: () => import('./features/public/discover/discover.component').then((m) => m.DiscoverComponent) },
-      { path: 'digital', data: { type: 'DigitalContent' }, loadComponent: () => import('./features/public/discover/discover.component').then((m) => m.DiscoverComponent) },
-      { path: 'ebooks', data: { type: 'EBook' }, loadComponent: () => import('./features/public/discover/discover.component').then((m) => m.DiscoverComponent) },
-      { path: 'category/:subject', loadComponent: () => import('./features/public/category/category.component').then((m) => m.CategoryComponent) },
-      { path: 'contents/:slug', loadComponent: () => import('./features/public/content-detail/content-detail.component').then((m) => m.ContentDetailComponent) },
+      { path: '', data: { main: 'full page-home' }, loadComponent: () => import('./features/public/home/home.component').then((m) => m.HomeComponent) },
+      { path: 'about', data: { main: 'full page-about' }, loadComponent: () => import('./features/public/about/about.component').then((m) => m.AboutComponent) },
+      { path: 'login', data: { main: 'full page-login' }, loadComponent: () => import('./features/auth/login/login.component').then((m) => m.LoginComponent) },
+      { path: 'register', data: { main: 'full page-register' }, loadComponent: () => import('./features/auth/register/register.component').then((m) => m.RegisterComponent) },
+      { path: 'verify-email', data: { main: 'full' }, loadComponent: () => import('./features/auth/verify-email/verify-email.component').then((m) => m.VerifyEmailComponent) },
+      { path: 'forgot-password', data: { main: 'full' }, loadComponent: () => import('./features/auth/forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent) },
+      { path: 'reset-password', data: { main: 'full' }, loadComponent: () => import('./features/auth/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent) },
+      { path: 'discover', data: { main: 'full page-profile' }, loadComponent: () => import('./features/public/discover/discover.component').then((m) => m.DiscoverComponent) },
+      { path: 'games', data: { type: 'Game', main: 'full page-profile' }, loadComponent: () => import('./features/public/catalog/catalog.component').then((m) => m.CatalogComponent) },
+      { path: 'digital', data: { type: 'DigitalContent', main: 'full page-profile' }, loadComponent: () => import('./features/public/catalog/catalog.component').then((m) => m.CatalogComponent) },
+      { path: 'ebooks', data: { type: 'EBook', main: 'full page-profile' }, loadComponent: () => import('./features/public/catalog/catalog.component').then((m) => m.CatalogComponent) },
+      { path: 'category/:subject', data: { main: 'full page-profile' }, loadComponent: () => import('./features/public/category/category.component').then((m) => m.CategoryComponent) },
+      { path: 'contents/:slug', data: { main: 'full page-profile' }, loadComponent: () => import('./features/public/content-detail/content-detail.component').then((m) => m.ContentDetailComponent) },
       {
         path: 'account/delete',
         canActivate: [authGuard],
@@ -28,11 +28,11 @@ export const APP_ROUTES: Routes = [
       },
       { path: 'play/:slug', loadComponent: () => import('./features/public/play/play.component').then((m) => m.PlayComponent) },
       { path: 'kvkk', loadComponent: () => import('./features/public/kvkk/kvkk.component').then((m) => m.KvkkComponent) },
-      {
-        path: 'collections',
-        canActivate: [authGuard],
-        loadComponent: () => import('./features/public/collections/collections.component').then((m) => m.CollectionsComponent),
-      },
+      { path: 'developers', data: { main: 'full page-profile' }, loadComponent: () => import('./features/public/info/info-pages.component').then((m) => m.DevelopersComponent) },
+      { path: 'contact', loadComponent: () => import('./features/public/info/info-pages.component').then((m) => m.ContactComponent) },
+      { path: 'terms', loadComponent: () => import('./features/public/legal/legal-pages.component').then((m) => m.TermsComponent) },
+      { path: 'cookie-policy', loadComponent: () => import('./features/public/legal/legal-pages.component').then((m) => m.CookiePolicyComponent) },
+      { path: 'agreements/:id', loadComponent: () => import('./features/public/legal/legal-pages.component').then((m) => m.AgreementComponent) },
     ],
   },
 
@@ -44,12 +44,22 @@ export const APP_ROUTES: Routes = [
     children: [
       { path: 'teacher', pathMatch: 'full', redirectTo: 'teacher/dashboard' },
       {
+        path: 'collections',
+        loadComponent: () => import('./features/public/collections/collections.component').then((m) => m.CollectionsComponent),
+      },
+      {
+        path: 'favorites',
+        data: { ownLayout: true },
+        loadComponent: () => import('./features/account/favorites/favorites.component').then((m) => m.FavoritesComponent),
+      },
+      {
         path: 'teacher/dashboard',
         canActivate: [roleGuard(['Teacher', 'Editor', 'Admin', 'SuperAdmin'])],
         loadComponent: () => import('./features/teacher/dashboard/teacher-dashboard.component').then((m) => m.TeacherDashboardComponent),
       },
       {
         path: 'teacher/contents',
+        data: { ownLayout: true },
         canActivate: [roleGuard(['Teacher', 'Editor', 'Admin', 'SuperAdmin'])],
         loadComponent: () => import('./features/teacher/my-contents/my-contents.component').then((m) => m.MyContentsComponent),
       },
@@ -60,6 +70,7 @@ export const APP_ROUTES: Routes = [
       },
       {
         path: 'teacher/contents/new',
+        data: { ownLayout: true },
         canActivate: [roleGuard(['Teacher', 'Editor', 'Admin', 'SuperAdmin'])],
         loadComponent: () => import('./features/teacher/upload/upload.component').then((m) => m.UploadComponent),
       },
@@ -90,6 +101,7 @@ export const APP_ROUTES: Routes = [
       },
       {
         path: 'teacher/profile',
+        data: { ownLayout: true },
         canActivate: [roleGuard(['Teacher', 'Editor', 'Admin', 'SuperAdmin'])],
         loadComponent: () => import('./features/teacher/profile/profile.component').then((m) => m.ProfileComponent),
       },
@@ -122,11 +134,13 @@ export const APP_ROUTES: Routes = [
       },
       {
         path: 'editor/queue',
+        data: { ownLayout: true },
         canActivate: [roleGuard(['Editor', 'Admin', 'SuperAdmin'])],
         loadComponent: () => import('./features/editor/queue/editor-queue.component').then((m) => m.EditorQueueComponent),
       },
       {
         path: 'editor/review/:id',
+        data: { ownLayout: true },
         canActivate: [roleGuard(['Editor', 'Admin', 'SuperAdmin'])],
         loadComponent: () => import('./features/editor/review/editor-review.component').then((m) => m.EditorReviewComponent),
       },

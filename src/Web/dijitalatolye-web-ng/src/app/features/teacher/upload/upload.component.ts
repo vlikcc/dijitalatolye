@@ -1,17 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatChipsModule, MatChipInputEvent } from '@angular/material/chips';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatSliderModule } from '@angular/material/slider';
-import { COMMA, ENTER } from '@angular/cdk/keycodes';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap, timer, Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
 import {
@@ -19,318 +8,185 @@ import {
   ContentProcessingStatusResponse, ContentType, MetadataExtractResponse,
   UpdateMetadataRequest,
 } from '@core/api/contracts';
+import { AccountSideComponent } from '@layouts/shell/account-side.component';
+import { IconDirective } from '@shared/ui/icon.directive';
+import { ToastService } from '@shared/ui/toast.service';
+import { TYPE_META } from '@shared/ui/atolye';
 
 type AiField = 'title' | 'description' | 'subjects' | 'gradeLevels' | 'durationMinutes' | 'difficulty' | 'tags' | 'outcomeCodes';
 
+/** Türe göre ipuçları (prototipteki TIPS, bu projenin yükleme akışına uyarlanmış). */
+const TIPS: Record<ContentType, string[]> = {
+  Game: [
+    'Önce oyununuzun ZIP (veya tek HTML) dosyasını yükleyin; güvenlik taraması ve AI önerisi otomatik başlar.',
+    'Hedef kitlenize uygun, anlaşılır bir başlık seçin.',
+    'Açıklama kısa olmalı; oyunun amacını bir iki cümleyle anlatın.',
+    'Oyun ve tüm medya dosyaları aynı ZIP içinde olmalı; dosya en fazla 50 MB olabilir.',
+    'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
+    'Yalnızca size ait içerikleri paylaşın.',
+  ],
+  EBook: [
+    'Kitap dosyalarını tek bir ZIP (veya HTML) olarak yükleyin; en fazla 50 MB.',
+    'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
+    'Kısa ve merak uyandıran bir açıklama yazın.',
+    'Ders ve sınıf seçimi kitabın doğru okurlara ulaşmasını sağlar.',
+    'Yalnızca size ait içerikleri paylaşın.',
+  ],
+  DigitalContent: [
+    'Ders içeriği kazanım tabanlıdır: göndermeden önce en az bir kazanım seçin.',
+    'Ders ve sınıfı seçtikten sonra kazanımları katalogdan ekleyebilirsiniz.',
+    'Açıklama kısa olmalı; içeriğin amacını özetleyin.',
+    'Tüm medya dosyaları aynı ZIP içinde, en fazla 50 MB olmalıdır.',
+    'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
+    'Yalnızca size ait içerikleri paylaşın.',
+  ],
+};
+const SAVE_LABELS: Record<ContentType, string> = { Game: 'Oyunu Kaydet', EBook: 'E-Kitabı Kaydet', DigitalContent: 'Ders İçeriğini Kaydet' };
+const ADD_IMAGES: Array<{ type: ContentType; img: string; label: string }> = [
+  { type: 'Game', img: 'assets/atolye/oyun-ekle.png', label: 'Oyun Ekle' },
+  { type: 'EBook', img: 'assets/atolye/e-kitap-ekle.png', label: 'E-Kitap Ekle' },
+  { type: 'DigitalContent', img: 'assets/atolye/d-icerigi-ekle.png', label: 'Ders İçeriği Ekle' },
+];
+const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook', lesson: 'DigitalContent' };
+
+/** Prototipteki AccountPages.contentForm görünümünde içerik yükleme (ZIP → güvenlik taraması → AI önerisi → gönder). */
 @Component({
   selector: 'da-teacher-upload',
   standalone: true,
-  imports: [
-    CommonModule, FormsModule, ReactiveFormsModule,
-    MatIconModule, MatProgressBarModule, MatProgressSpinnerModule,
-    MatChipsModule, MatFormFieldModule,
-    MatInputModule, MatSelectModule, MatButtonToggleModule, MatSliderModule,
-  ],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, AccountSideComponent, IconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
   template: `
-    <div class="max-w-4xl mx-auto">
-      <header class="mb-6">
-        <h1 class="text-2xl font-extrabold text-ink">İçerik Yükle</h1>
-        <p class="text-sm text-muted mt-1">
-          ZIP veya HTML bundle'ınızı yükleyin. Önce güvenlik taraması (Guard), ardından AI metadata önerisi oluşturulur.
-        </p>
-      </header>
+    <div class="layout">
+      <div class="side-col"><da-account-side /></div>
+      <div class="layout-main">
+        <div class="page-banner"><div class="pb-text">
+          <a class="back-link" routerLink="/teacher/contents" [queryParams]="{ tab: typeKey() }"><svg daIcon="arrowLeft"></svg>İçeriklerim</a>
+          <h1>İçerik Ekle</h1><p>Hazırladığınız içeriği paylaşarak daha fazla öğrenciye ulaşın.</p></div>
+          <img class="pb-art" src="assets/atolye/banner.png" alt="" /></div>
 
-      <!-- İÇERİK TÜRÜ -->
-      @if (phase() === 'idle') {
-        <div class="mb-5">
-          <label class="text-xs font-semibold text-muted mb-2 block">İçerik türü</label>
-          <mat-button-toggle-group [value]="selectedType()" (change)="selectedType.set($event.value)" aria-label="İçerik türü">
-            <mat-button-toggle value="Game">
-              <mat-icon style="font-size:16px;width:16px;height:16px">sports_esports</mat-icon> Oyun
-            </mat-button-toggle>
-            <mat-button-toggle value="DigitalContent">
-              <mat-icon style="font-size:16px;width:16px;height:16px">widgets</mat-icon> Dijital İçerik
-            </mat-button-toggle>
-            <mat-button-toggle value="EBook">
-              <mat-icon style="font-size:16px;width:16px;height:16px">menu_book</mat-icon> e-Kitap
-            </mat-button-toggle>
-          </mat-button-toggle-group>
-          <p class="text-xs text-dim mt-2">
-            @if (selectedType() === 'DigitalContent') {
-              Dijital içerik kazanım-tabanlıdır: göndermeden önce en az bir kazanım seçmeniz gerekir.
-            } @else {
-              Bu tür için kazanım seçimi opsiyoneldir.
+        @if (phase() === 'idle') {
+          <div class="type-pick" role="radiogroup" aria-label="İçerik türü">
+            @for (o of addImages; track o.type) {
+              <label class="type-opt type-opt-img"><input type="radio" name="ctype" [value]="o.type" [checked]="selectedType() === o.type" (change)="selectedType.set(o.type)" />
+                <img [src]="o.img" [alt]="o.label" class="type-btn-img" /></label>
             }
-          </p>
-        </div>
-      }
-
-      <!-- DROPZONE -->
-      @if (phase() === 'idle' || phase() === 'uploading' || phase() === 'guardScanning' || phase() === 'extracting') {
-        <div class="rounded-2xl border-2 border-dashed bg-surface p-12 text-center transition"
-             [class.border-brand-400]="dragOver()"
-             [class.bg-brand-50]="dragOver()"
-             [class.border-line]="!dragOver()"
-             (dragenter)="$event.preventDefault(); dragOver.set(true)"
-             (dragover)="$event.preventDefault(); dragOver.set(true)"
-             (dragleave)="dragOver.set(false)"
-             (drop)="onDrop($event)">
-          <div class="mx-auto inline-flex w-16 h-16 rounded-2xl da-grad text-white items-center justify-center mb-4 shadow-lg shadow-brand-700/20">
-            <mat-icon style="font-size:32px;width:32px;height:32px">cloud_upload</mat-icon>
           </div>
-          <h2 class="text-xl font-bold text-ink">Dosyayı buraya bırakın</h2>
-          <p class="text-sm text-muted mt-1">veya tıklayıp seçin. ZIP ya da tek HTML, en fazla 50 MB.</p>
-          <button (click)="fileInput.click()" type="button"
-            class="mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl da-grad text-white font-semibold shadow-md shadow-brand-600/20">
-            <mat-icon style="font-size:16px;width:16px;height:16px">folder_open</mat-icon>
-            Dosya seç
-          </button>
-          <input #fileInput type="file" hidden accept=".zip,.html,.htm" (change)="onFileSelected($event)" />
+        }
 
-          @if (phase() === 'uploading') {
-            <div class="mt-8 max-w-md mx-auto">
-              <mat-progress-bar mode="indeterminate" color="primary"></mat-progress-bar>
-              <p class="mt-3 text-sm text-brand-700 font-medium inline-flex items-center gap-2">
-                <mat-icon style="font-size:16px;width:16px;height:16px">cloud_upload</mat-icon>
-                Dosya yükleniyor…
-              </p>
-            </div>
-          }
-
-          @if (phase() === 'guardScanning') {
-            <div class="mt-8 max-w-md mx-auto">
-              <mat-progress-bar mode="indeterminate" color="primary"></mat-progress-bar>
-              <p class="mt-3 text-sm text-brand-700 font-medium inline-flex items-center gap-2">
-                <mat-icon style="font-size:16px;width:16px;height:16px">shield</mat-icon>
-                Guard güvenlik taraması… (birkaç saniye sürebilir)
-              </p>
-            </div>
-          }
-
-          @if (phase() === 'extracting') {
-            <div class="mt-8 max-w-md mx-auto">
-              <mat-progress-bar mode="indeterminate" color="primary"></mat-progress-bar>
-              <p class="mt-3 text-sm text-brand-700 font-medium inline-flex items-center gap-2">
-                <mat-icon style="font-size:16px;width:16px;height:16px">auto_awesome</mat-icon>
-                Guard temiz — AI metadata önerisi hazırlanıyor…
-              </p>
-            </div>
-          }
-
-          @if (uploadError()) {
-            <div class="mt-6 mx-auto max-w-md rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {{ uploadError() }}
-            </div>
-          }
-        </div>
-      }
-
-      <!-- SUGGESTION FORM -->
-      @if (phase() === 'form' && extraction()) {
-        <div class="rounded-2xl bg-surface border border-line/10 p-6 shadow-sm">
-          <div class="flex items-center gap-2 mb-1">
-            <mat-icon class="!text-brand-600" style="font-size:20px;width:20px;height:20px">auto_awesome</mat-icon>
-            <h2 class="font-semibold text-ink">AI Önerileri</h2>
-            <span class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-brand-50 text-brand-700 border border-brand-200">
-              Güven: {{ confidencePct() }}%
-            </span>
-          </div>
-          <p class="text-xs text-dim mb-6">
-            Aşağıdaki alanlar AI tarafından dolduruldu. İstediğiniz değişikliği yapın ve gönderin.
-            Dosya zaten yüklendi (<code class="bg-panel px-1 rounded">{{ extraction()!.key }}</code>),
-            tekrar yüklemeniz gerekmez.
-          </p>
-
-          <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
-            <!-- Başlık -->
-            <div class="space-y-1">
-              <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                Başlık <span [class]="badgeClass('title')">{{ badgeLabel('title') }}</span>
-              </label>
-              <input type="text" formControlName="title" (input)="markManual('title')"
-                class="w-full px-3 py-2.5 rounded-lg border border-line/10 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none" />
-            </div>
-
-            <!-- Açıklama -->
-            <div class="space-y-1">
-              <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                Açıklama <span [class]="badgeClass('description')">{{ badgeLabel('description') }}</span>
-              </label>
-              <textarea rows="3" formControlName="description" (input)="markManual('description')"
-                class="w-full px-3 py-2.5 rounded-lg border border-line/10 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none resize-y"></textarea>
-            </div>
-
-            <!-- Dersler (çoklu) -->
-            <div class="space-y-2">
-              <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                Dersler <span [class]="badgeClass('subjects')">{{ badgeLabel('subjects') }}</span>
-              </label>
-              <div class="flex flex-wrap gap-2">
-                @for (s of catalogSubjects(); track s) {
-                  <button type="button" (click)="toggleSubject(s); markManual('subjects')"
-                    [class]="selectedSubjects().includes(s)
-                      ? 'px-3 py-1.5 rounded-lg text-sm font-medium border border-brand-400 bg-brand-50 text-brand-800'
-                      : 'px-3 py-1.5 rounded-lg text-sm font-medium border border-line/10 bg-surface text-muted hover:border-brand-300'">
-                    {{ s }}
-                  </button>
-                }
-              </div>
-            </div>
-
-            <!-- Sınıf seviyeleri (çoklu) -->
-            <div class="space-y-2">
-              <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                Sınıf seviyeleri <span [class]="badgeClass('gradeLevels')">{{ badgeLabel('gradeLevels') }}</span>
-              </label>
-              <div class="flex flex-wrap gap-2">
-                @for (g of grades; track g) {
-                  <button type="button" (click)="toggleGradeLevel(g); markManual('gradeLevels')"
-                    [class]="selectedGradeLevels().includes(g)
-                      ? 'px-3 py-1.5 rounded-lg text-sm font-medium border border-brand-400 bg-brand-50 text-brand-800'
-                      : 'px-3 py-1.5 rounded-lg text-sm font-medium border border-line/10 bg-surface text-muted hover:border-brand-300'">
-                    {{ g }}. Sınıf
-                  </button>
-                }
-              </div>
-            </div>
-
-            <!-- Süre + Zorluk yan yana -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="space-y-1">
-                <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                  Tahmini süre (dk) <span [class]="badgeClass('durationMinutes')">{{ badgeLabel('durationMinutes') }}</span>
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="cf-grid" novalidate>
+          <div class="stack">
+            @if (phase() !== 'form') {
+              <section class="card pad step"><h2><span class="num">1</span>İçerik Dosyası</h2>
+                <p class="muted">İçerik dosyasını ZIP (veya tek HTML) olarak yükleyin. Tüm medya dosyaları aynı ZIP içinde olmalıdır. Kapak, ZIP içindeki <b>kapak.png</b> (veya kapak.jpg) dosyasından otomatik alınır. Yükleme sonrası güvenlik taraması yapılır ve başlık, ders, sınıf, kazanım gibi bilgiler yapay zekâ tarafından önerilir.</p>
+                <label class="drop" [class.over]="dragOver()"
+                  (dragenter)="$event.preventDefault(); dragOver.set(true)" (dragover)="$event.preventDefault(); dragOver.set(true)"
+                  (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+                  <input type="file" hidden accept=".zip,.html,.htm" [disabled]="phase() !== 'idle'" (change)="onFileSelected($event)" />
+                  <svg daIcon="cloudUpload"></svg><b>ZIP dosyasını yükleyin</b><small>Sürükleyip bırakın veya seçin</small><span class="btn btn-outline btn-sm">Dosya Seç</span>
                 </label>
-                <input type="number" min="1" max="120" formControlName="durationMinutes" (input)="markManual('durationMinutes')"
-                  class="w-full px-3 py-2.5 rounded-lg border border-line/10 bg-surface focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none" />
-              </div>
-              <div class="space-y-1">
-                <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                  Zorluk <span [class]="badgeClass('difficulty')">{{ badgeLabel('difficulty') }}</span>
-                </label>
-                <mat-button-toggle-group formControlName="difficulty" (change)="markManual('difficulty')" class="w-full">
-                  <mat-button-toggle value="Easy">Kolay</mat-button-toggle>
-                  <mat-button-toggle value="Medium">Orta</mat-button-toggle>
-                  <mat-button-toggle value="Hard">Zor</mat-button-toggle>
-                </mat-button-toggle-group>
-              </div>
-            </div>
+                @switch (phase()) {
+                  @case ('uploading') { <div class="notice"><svg daIcon="upload"></svg> Dosya yükleniyor…</div> }
+                  @case ('guardScanning') { <div class="notice"><svg daIcon="shield"></svg> Güvenlik taraması yapılıyor… (birkaç saniye sürebilir)</div> }
+                  @case ('extracting') { <div class="notice"><svg daIcon="sparkles"></svg> Tarama temiz — yapay zekâ önerileri hazırlanıyor…</div> }
+                }
+                @if (uploadError()) { <p class="form-error" role="alert">{{ uploadError() }}</p> }
+                <p class="hint center">Maksimum dosya boyutu: 50 MB.</p>
+              </section>
+            } @else {
+              <div class="notice"><svg daIcon="sparkles"></svg> Aşağıdaki alanlar yapay zekâ tarafından dolduruldu (güven %{{ confidencePct() }}). Dosyanız yüklendi; dilediğiniz değişikliği yapıp gönderin.</div>
+              @if (submitError()) { <p class="form-error" role="alert">{{ submitError() }}</p> }
 
-            <!-- Kazanım kodları -->
-            <div class="space-y-2">
-              <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                Kazanım kodları (MEB) <span [class]="badgeClass('outcomeCodes')">{{ badgeLabel('outcomeCodes') }}</span>
-              </label>
-
-              @if (outcomeCodes().length === 0) {
-                <p class="text-xs text-dim">Henüz kazanım seçilmedi. AI önerisi gelirse burada görünür; aşağıdaki listeden ekleyebilirsiniz.</p>
-              } @else {
-                <div class="flex flex-wrap gap-2">
-                  @for (code of outcomeCodes(); track code) {
-                    <span class="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg text-sm border"
-                      [class.border-violet-200]="isAiSuggestedOutcome(code)"
-                      [class.bg-violet-50]="isAiSuggestedOutcome(code)"
-                      [class.border-line/15]="!isAiSuggestedOutcome(code)"
-                      [class.bg-panel/60]="!isAiSuggestedOutcome(code)">
-                      @if (isAiSuggestedOutcome(code)) {
-                        <span class="text-[10px] font-semibold uppercase tracking-wide text-violet-700">AI</span>
-                      }
-                      <span class="font-semibold text-ink">{{ code }}</span>
-                      @if (descOf(code)) {
-                        <span class="text-dim hidden sm:inline">— {{ descOf(code) }}</span>
-                      }
-                      <button type="button" (click)="removeOutcome(code)"
-                        class="p-0.5 rounded hover:bg-black/5 text-dim hover:text-ink" aria-label="Kaldır">
-                        <mat-icon style="font-size:16px;width:16px;height:16px">close</mat-icon>
-                      </button>
-                    </span>
-                  }
-                </div>
-              }
-
-              @if (!canBrowseOutcomes()) {
-                <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  Katalog listesi için önce <strong>ders</strong> ve <strong>sınıf</strong> seçin.
-                </p>
-              } @else {
-                <div class="rounded-lg border border-line/10 bg-panel/30 overflow-hidden">
-                  <button type="button" (click)="toggleOutcomeCatalog()"
-                    class="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-ink hover:bg-brand-50/60 transition">
-                    <mat-icon class="!text-brand-600" style="font-size:18px;width:18px;height:18px">
-                      {{ outcomeCatalogExpanded() ? 'expand_less' : 'expand_more' }}
-                    </mat-icon>
-                    <span class="flex-1 text-left">{{ outcomeCatalogTitle() }}</span>
-                    @if (outcomesLoading()) {
-                      <mat-spinner diameter="16"></mat-spinner>
-                    } @else {
-                      <span class="text-xs text-dim">{{ selectedCatalogCount() }}/{{ catalogOutcomes().length }} seçili</span>
+              <section class="card pad step"><h2><span class="num">1</span>Sınıflandırma Bilgileri</h2><p class="muted">İçeriğinizi en iyi tanımlayan bilgileri seçin.</p>
+                <div class="fld"><span>Dersler <b class="req">*</b> @if (badgeLabel('subjects'); as b) { <span [class]="badgeClass('subjects')">{{ b }}</span> }</span>
+                  <div class="tags">
+                    @for (s of catalogSubjects(); track s) {
+                      <button type="button" class="tag" [class.tg-purple]="selectedSubjects().includes(s)" [class.tg-gray]="!selectedSubjects().includes(s)"
+                        [attr.aria-pressed]="selectedSubjects().includes(s)" (click)="toggleSubject(s); markManual('subjects')">{{ s }}</button>
                     }
-                  </button>
-
-                  @if (outcomeCatalogExpanded()) {
-                    <div class="border-t border-line/10 max-h-64 overflow-y-auto">
-                      @if (outcomesLoading()) {
-                        <p class="text-xs text-dim px-3 py-3">Kazanımlar yükleniyor…</p>
-                      } @else if (catalogOutcomes().length === 0) {
-                        <p class="text-xs text-dim px-3 py-3">Bu ders ve sınıf için kazanım bulunamadı.</p>
-                      } @else {
-                        @for (o of catalogOutcomes(); track o.code) {
-                          <label class="flex items-start gap-3 px-3 py-2.5 cursor-pointer hover:bg-brand-50/50 border-b border-line/5 last:border-0">
-                            <input type="checkbox" class="mt-0.5 rounded border-line/30 text-brand-600 focus:ring-brand-400"
-                              [checked]="isOutcomeSelected(o.code)"
-                              (change)="toggleOutcome(o)" />
-                            <span class="text-sm leading-snug">
-                              <span class="font-semibold text-ink">{{ o.code }}</span>
-                              <span class="text-dim"> — {{ o.description }}</span>
-                            </span>
-                          </label>
-                        }
+                  </div>
+                </div>
+                <div class="fld"><span>Sınıf Seviyeleri @if (badgeLabel('gradeLevels'); as b) { <span [class]="badgeClass('gradeLevels')">{{ b }}</span> }</span>
+                  <div class="tags">
+                    @for (g of grades; track g) {
+                      <button type="button" class="tag" [class.tg-blue]="selectedGradeLevels().includes(g)" [class.tg-gray]="!selectedGradeLevels().includes(g)"
+                        [attr.aria-pressed]="selectedGradeLevels().includes(g)" (click)="toggleGradeLevel(g); markManual('gradeLevels')">{{ g }}. Sınıf</button>
+                    }
+                  </div>
+                </div>
+                <div class="fld"><span>Kazanımlar (MEB) @if (selectedType() === 'DigitalContent') { <b class="req">*</b> } @if (badgeLabel('outcomeCodes'); as b) { <span [class]="badgeClass('outcomeCodes')">{{ b }}</span> }</span>
+                  @if (outcomeCodes().length === 0) {
+                    <p class="hint">Henüz kazanım seçilmedi. Aşağıdaki listeden ekleyebilirsiniz.</p>
+                  } @else {
+                    <div class="tags">
+                      @for (code of outcomeCodes(); track code) {
+                        <span class="tag" [class.tg-violet]="isAiSuggestedOutcome(code)" [class.tg-gray]="!isAiSuggestedOutcome(code)" [attr.title]="descOf(code) || null">
+                          @if (isAiSuggestedOutcome(code)) { AI · }{{ code }}
+                          <button type="button" class="link-btn" aria-label="Kaldır" (click)="removeOutcome(code)"><svg daIcon="x"></svg></button>
+                        </span>
                       }
                     </div>
                   }
-                </div>
-              }
-            </div>
-
-            <!-- Etiketler -->
-            <div class="space-y-1">
-              <label class="text-xs font-semibold text-muted flex items-center gap-2">
-                Etiketler <span [class]="badgeClass('tags')">{{ badgeLabel('tags') }}</span>
-              </label>
-              <mat-form-field appearance="outline" class="w-full">
-                <mat-chip-grid #tagGrid>
-                  @for (t of tags(); track t) {
-                    <mat-chip-row (removed)="removeTag(t)">
-                      {{ t }}
-                      <button matChipRemove><mat-icon>cancel</mat-icon></button>
-                    </mat-chip-row>
+                  @if (!canBrowseOutcomes()) {
+                    <p class="hint">Katalog listesi için önce ders ve sınıf seçin.</p>
+                  } @else {
+                    <button type="button" class="btn btn-soft btn-sm" (click)="toggleOutcomeCatalog()">
+                      <svg [daIcon]="outcomeCatalogExpanded() ? 'chevronDown' : 'chevronRight'"></svg>{{ outcomeCatalogTitle() }}
+                      <small>({{ outcomesLoading() ? 'yükleniyor' : selectedCatalogCount() + '/' + catalogOutcomes().length + ' seçili' }})</small>
+                    </button>
+                    @if (outcomeCatalogExpanded()) {
+                      <div class="outcome-list">
+                        @if (outcomesLoading()) { <p class="hint">Kazanımlar yükleniyor…</p> }
+                        @else if (catalogOutcomes().length === 0) { <p class="hint">Bu ders ve sınıf için kazanım bulunamadı.</p> }
+                        @else {
+                          @for (o of catalogOutcomes(); track o.code) {
+                            <label class="check"><input type="checkbox" [checked]="isOutcomeSelected(o.code)" (change)="toggleOutcome(o)" />
+                              <span><b>{{ o.code }}</b> — {{ o.description }}</span></label>
+                          }
+                        }
+                      </div>
+                    }
                   }
-                </mat-chip-grid>
-                <input placeholder="Etiket ekleyin…"
-                  [matChipInputFor]="tagGrid"
-                  [matChipInputSeparatorKeyCodes]="separatorKeys"
-                  (matChipInputTokenEnd)="addTag($event)" />
-              </mat-form-field>
-            </div>
+                </div>
+              </section>
 
-            @if (submitError()) {
-              <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ submitError() }}</div>
+              <section class="card pad step"><h2><span class="num">2</span>Temel Bilgiler</h2><p class="muted">İçeriğiniz hakkında genel bilgileri girin.</p>
+                <div class="basic-grid"><div class="stack">
+                  <label class="fld"><span>Başlık <b class="req">*</b> @if (badgeLabel('title'); as b) { <span [class]="badgeClass('title')">{{ b }}</span> }</span>
+                    <input formControlName="title" maxlength="120" placeholder="Örn. Uzay Macerası" (input)="markManual('title')" /></label>
+                  <label class="fld"><span>Açıklama @if (badgeLabel('description'); as b) { <span [class]="badgeClass('description')">{{ b }}</span> }</span>
+                    <textarea formControlName="description" rows="3" placeholder="İçeriğiniz hakkında kısa bilgi verin." (input)="markManual('description')"></textarea></label>
+                  <div class="two">
+                    <label class="fld"><span>Tahmini Süre (dk) @if (badgeLabel('durationMinutes'); as b) { <span [class]="badgeClass('durationMinutes')">{{ b }}</span> }</span>
+                      <input type="number" min="1" max="120" formControlName="durationMinutes" (input)="markManual('durationMinutes')" /></label>
+                    <label class="fld"><span>Zorluk @if (badgeLabel('difficulty'); as b) { <span [class]="badgeClass('difficulty')">{{ b }}</span> }</span>
+                      <select formControlName="difficulty" (change)="markManual('difficulty')"><option value="Easy">Kolay</option><option value="Medium">Orta</option><option value="Hard">Zor</option></select></label>
+                  </div>
+                  <label class="fld"><span>Etiketler @if (badgeLabel('tags'); as b) { <span [class]="badgeClass('tags')">{{ b }}</span> }</span>
+                    <input #tagInput placeholder="Etiket yazıp Enter'a basın…" (keydown)="onTagKey($event, tagInput)" /></label>
+                  @if (tags().length) {
+                    <div class="tags">
+                      @for (t of tags(); track t) {
+                        <span class="tag tg-teal">{{ t }} <button type="button" class="link-btn" [attr.aria-label]="t + ' etiketini kaldır'" (click)="removeTag(t)"><svg daIcon="x"></svg></button></span>
+                      }
+                    </div>
+                  }
+                </div></div>
+              </section>
             }
-
-            <div class="pt-2 flex gap-3 justify-end">
-              <button type="button" (click)="reset()" class="px-4 py-2.5 rounded-xl border border-line/15 text-muted font-semibold hover:bg-panel">
-                Vazgeç ve yeniden yükle
-              </button>
-              <button type="submit" [disabled]="submitting() || form.invalid"
-                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl da-grad text-white font-semibold shadow-md shadow-brand-600/20 disabled:opacity-60">
-                @if (submitting()) { <mat-spinner diameter="16"></mat-spinner> }
-                @else { <mat-icon style="font-size:16px;width:16px;height:16px">send</mat-icon> }
-                Kaydet ve İncelemeye Gönder
-              </button>
-            </div>
-          </form>
-        </div>
-      }
+          </div>
+          <aside class="stack cf-side">
+            <section class="card pad tips"><h3><svg daIcon="bulb"></svg><span>{{ typeLabel() }} Hazırlama İpuçları</span></h3>
+              <ul>@for (t of tips(); track $index) { <li>{{ t }}</li> }</ul></section>
+            <section class="card pad save-box">
+              <button class="btn btn-primary btn-lg btn-block" type="submit" [disabled]="phase() !== 'form' || submitting() || form.invalid">
+                <svg daIcon="send"></svg>{{ submitting() ? 'Gönderiliyor…' : saveLabel() }}</button>
+              @if (phase() === 'form') { <button type="button" class="btn btn-ghost btn-block" (click)="reset()">Vazgeç ve yeniden yükle</button> }
+              <p class="hint center">İçerik, editör ekibine kontrol için gönderilir. Onaylandıktan sonra yayımlanır.</p>
+            </section>
+          </aside>
+        </form>
+      </div>
     </div>
   `,
 })
@@ -338,16 +194,21 @@ export class UploadComponent {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
 
   // Dersler Catalog'tan yüklenir; yüklenene kadar (ve hata halinde) makul bir fallback gösterilir.
   readonly catalogSubjects = signal<string[]>(['Matematik', 'Türkçe', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce']);
   readonly selectedSubjects = signal<string[]>([]);
   readonly selectedGradeLevels = signal<number[]>([]);
   readonly grades = Array.from({ length: 12 }, (_, i) => i + 1);
-  readonly separatorKeys = [ENTER, COMMA];
 
   readonly phase = signal<'idle' | 'uploading' | 'guardScanning' | 'extracting' | 'form'>('idle');
-  readonly selectedType = signal<ContentType>('Game');
+  readonly selectedType = signal<ContentType>(KEY_TO_TYPE[inject(ActivatedRoute).snapshot.queryParamMap.get('type') ?? ''] ?? 'Game');
+  readonly addImages = ADD_IMAGES;
+  readonly typeKey = computed(() => TYPE_META[this.selectedType()].key);
+  readonly typeLabel = computed(() => TYPE_META[this.selectedType()].label);
+  readonly saveLabel = computed(() => SAVE_LABELS[this.selectedType()]);
+  readonly tips = computed(() => TIPS[this.selectedType()]);
   readonly dragOver = signal(false);
   readonly extraction = signal<AiExtractResponse | null>(null);
   readonly draftContentId = signal<string | null>(null);
@@ -647,26 +508,31 @@ export class UploadComponent {
     this.manualEdited.set(m);
   }
 
+  /** Alan rozetleri prototipteki etiket stilinde: AI önerisi (mor) / Manuel (gri). */
   badgeClass(field: AiField): string {
-    const base = 'text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ';
-    if (this.manualEdited().has(field)) return base + 'bg-panel text-muted';
-    if (this.aiFilled().has(field)) return base + 'bg-violet-50 text-violet-700 border border-violet-200';
-    return base + 'bg-panel text-dim border border-line/10';
+    return this.manualEdited().has(field) ? 'tag tg-gray' : 'tag tg-violet';
   }
   badgeLabel(field: AiField): string {
     if (this.manualEdited().has(field)) return 'Manuel';
     if (this.aiFilled().has(field)) return 'AI Önerisi';
-    return '—';
+    return '';
   }
 
   // ---- Tags ----
-  addTag(e: MatChipInputEvent): void {
-    const v = (e.value || '').trim().toLowerCase();
+  /** Enter veya virgül etiketi ekler. */
+  onTagKey(e: KeyboardEvent, input: HTMLInputElement): void {
+    if (e.key !== 'Enter' && e.key !== ',') return;
+    e.preventDefault();
+    this.addTagText(input);
+  }
+
+  addTagText(input: HTMLInputElement): void {
+    const v = (input.value || '').trim().toLocaleLowerCase('tr');
     if (v && !this.tags().includes(v)) {
       this.tags.set([...this.tags(), v]);
       this.markManual('tags');
     }
-    e.chipInput?.clear();
+    input.value = '';
   }
   removeTag(t: string): void {
     this.tags.set(this.tags().filter((x) => x !== t));
@@ -723,7 +589,8 @@ export class UploadComponent {
         this.api.post(`/contents/${contentId}/submit`, {}).subscribe({
           next: () => {
             this.submitting.set(false);
-            this.router.navigate(['/teacher/contents']);
+            this.toast.show('İçeriğiniz kaydedildi ve editör incelemesine gönderildi.', 'success');
+            this.router.navigate(['/teacher/contents'], { queryParams: { tab: this.typeKey() } });
           },
           error: (e) => this.handleSubmitError(e),
         });

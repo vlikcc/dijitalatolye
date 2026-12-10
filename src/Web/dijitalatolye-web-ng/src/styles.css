@@ -71,15 +71,10 @@
   :where(:disabled) { cursor: default; }
 }
 
-html, body { height: 100%; }
+/* Gövde yazı tipi, arka plan ve sayfa ölçeği src/atolye.css'teki tasarım sisteminden gelir. */
 body {
-  margin: 0;
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  background: rgb(var(--bg));
-  color: rgb(var(--ink));
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: background-color .3s ease, color .3s ease;
 }
 
 ::selection { background: rgb(var(--accent) / 0.22); color: rgb(var(--ink)); }
@@ -105,9 +100,9 @@ body {
 
 /* Serif italik vurgu kelime */
 .da-serif {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
+  font-family: "Poppins", "Nunito", sans-serif;
+  font-style: normal;
+  font-weight: 800;
   letter-spacing: 0.01em;
 }
 
@@ -115,8 +110,8 @@ body {
    Not: gradyan metin (background-clip:text) kutu dışına taşan harf uzantılarını
    boyamaz; bu yüzden satır yüksekliği geniş, alt/üst küçük dolgu bırakılır. */
 .da-script {
-  font-family: "Dancing Script", "Instrument Serif", cursive;
-  font-weight: 700;
+  font-family: "Pacifico", "Brush Script MT", cursive;
+  font-weight: 400;
   letter-spacing: 0.005em;
   line-height: 1.18;
   padding: 0.06em 0.05em 0.14em;
@@ -181,7 +176,7 @@ body {
 
 /* Bölüm başlığı — display + ince */
 .da-h {
-  font-family: "Space Grotesk", Inter, sans-serif;
+  font-family: "Poppins", "Nunito", sans-serif;
   letter-spacing: -0.02em;
   font-weight: 700;
   color: rgb(var(--ink));
@@ -200,7 +195,7 @@ body {
 
 /* Display başlık */
 .da-display {
-  font-family: "Space Grotesk", Inter, sans-serif;
+  font-family: "Poppins", "Nunito", sans-serif;
   letter-spacing: -0.02em;
 }
 
@@ -230,13 +225,30 @@ body {
 /* Material ikon hizası */
 .mat-icon { vertical-align: middle; }
 
+/* mat-icon ligature'ları: @fontsource/material-icons yalnızca @font-face tanımlar; Google'ın stil dosyasındaki
+   .material-icons sınıfı olmadan ikon adları düz metin olarak görünür. */
+.material-icons {
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
 /* Material menü (prebuilt indigo-pink yalnız açık renk verir) — tema tokenlarına bağlanır.
    :root seçicisi prebuilt temanın `html` kuralından daha özgüldür; overlay body içinde olduğundan değişkenleri devralır. */
 :root {
   --mat-menu-container-color: rgb(var(--surface));
   --mat-menu-item-label-text-color: rgb(var(--ink));
   --mat-menu-item-icon-color: rgb(var(--muted));
-  --mat-menu-item-label-text-font: "Inter", system-ui, sans-serif;
+  --mat-menu-item-label-text-font: "Nunito", system-ui, sans-serif;
   --mat-menu-item-hover-state-layer-color: rgb(var(--ink) / 0.05);
   --mat-menu-item-focus-state-layer-color: rgb(var(--ink) / 0.10);
   --mat-menu-divider-color: rgb(var(--border) / 0.12);

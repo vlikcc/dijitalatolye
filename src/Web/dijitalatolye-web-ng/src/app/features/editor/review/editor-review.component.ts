@@ -1,10 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ApiService } from '@core/api/api.service';
-import { formatContentGradeLevels, formatContentSubjects } from '@core/api/contracts';
+import { ContentType, formatContentGradeLevels, formatContentSubjects } from '@core/api/contracts';
+import { AccountSideComponent } from '@layouts/shell/account-side.component';
+import { IconDirective } from '@shared/ui/icon.directive';
+import { ConfirmService } from '@shared/ui/confirm.service';
+import { ToastService } from '@shared/ui/toast.service';
+import { typeMeta } from '@shared/ui/atolye';
+import { CRITERIA } from './criteria';
 
 interface LlmRow { label: string; value: string | null; depth: number; header: boolean; }
 
@@ -26,7 +31,7 @@ interface ModerationReport {
 }
 
 interface ContentMeta {
-  id: string; subjects?: string[]; gradeLevels?: number[]; difficulty?: string | null;
+  id: string; type?: ContentType; subjects?: string[]; gradeLevels?: number[]; difficulty?: string | null;
   outcomeCodes: string[]; tags: string[]; aiSuggestionJson?: string | null;
   source?: 'Upload' | 'AiStudio'; generatedByModel?: string | null;
 }
@@ -38,172 +43,129 @@ interface AiSuggestion {
 
 type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
 
+/** Prototipteki EditorPages.review — değerlendirme: geniş önizleme + bilgi, kriterler + karar. */
 @Component({
   selector: 'da-editor-review',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, RouterLink, AccountSideComponent, IconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
   template: `
-    @if (!item()) {
-      <p class="text-dim">Yükleniyor...</p>
-    } @else {
-      <section class="grid lg:grid-cols-2 gap-6">
-        <div>
-          <h1 class="text-xl font-bold mb-4 text-ink">{{ item()!.title }}</h1>
-          @if (content()?.source === 'AiStudio') {
-            <p class="-mt-2 mb-4 inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-violet-50 text-violet-800 border border-violet-200">
-              ✨ AI Oyun Stüdyosu ile üretildi{{ content()!.generatedByModel ? ' · ' + content()!.generatedByModel : '' }}
-            </p>
-          }
-          <div class="bg-surface border border-line/10 rounded p-4 mb-4">
-            <h2 class="font-semibold mb-2">AI Raporu</h2>
-            @if (report()) {
-              <div class="space-y-2 text-sm">
-                <p><b>Skor:</b> {{ report()!.score }} · <b>Karar:</b> {{ report()!.decision }}</p>
-                @if (report()!.criticalFlags.length > 0) {
-                  <div>
-                    <p class="font-semibold text-rose-700">Kritik Bulgular</p>
-                    <ul class="list-disc list-inside text-rose-700">
-                      @for (f of report()!.criticalFlags; track f) { <li>{{ f }}</li> }
-                    </ul>
-                  </div>
-                }
-                @if (report()!.warnings.length > 0) {
-                  <div>
-                    <p class="font-semibold text-amber-700">Uyarılar</p>
-                    <ul class="list-disc list-inside text-amber-700">
-                      @for (f of report()!.warnings; track f) { <li>{{ f }}</li> }
-                    </ul>
-                  </div>
-                }
-                @if (llmRows().length > 0) {
-                  <div>
-                    <p class="font-semibold text-dim text-xs uppercase tracking-wide mb-1">AI Değerlendirme Detayı</p>
-                    <ul class="space-y-0.5">
-                      @for (row of llmRows(); track $index) {
-                        <li class="text-sm leading-snug" [style.padding-left.px]="row.depth * 14">
-                          @if (row.header) {
-                            <span class="font-semibold text-ink">{{ row.label }}</span>
-                          } @else if (row.label) {
-                            <span class="text-dim">{{ row.label }}:</span> <span class="text-ink">{{ row.value }}</span>
-                          } @else {
-                            <span class="text-ink">• {{ row.value }}</span>
-                          }
-                        </li>
-                      }
-                    </ul>
-                  </div>
-                }
-                @if (llmParseFailed()) {
-                  <details class="text-xs"><summary>LLM ham yanıt</summary><pre class="overflow-x-auto bg-panel p-2 mt-1">{{ report()!.llmRawJson }}</pre></details>
-                }
-              </div>
-            } @else {
-              <p class="text-sm text-dim">Rapor yükleniyor...</p>
-            }
-          </div>
-
-          <div class="bg-surface border border-line/10 rounded p-4 mb-4">
-            <h2 class="font-semibold mb-2 inline-flex items-center gap-2">
-              AI Metadata Önerisi
-              @if (ai()) { <span class="text-xs font-normal text-dim">güven %{{ aiConfidencePct() }}</span> }
-            </h2>
-            @if (!content()) {
-              <p class="text-sm text-dim">Yükleniyor...</p>
-            } @else if (!ai()) {
-              <p class="text-sm text-dim">Bu içerik için AI önerisi kaydedilmemiş.</p>
-            } @else {
-              <div class="space-y-3 text-sm">
-                <div>
-                  <p class="font-semibold text-dim text-xs uppercase tracking-wide mb-1">Kazanım kodları</p>
-                  <div class="grid grid-cols-2 gap-3">
-                    <div>
-                      <p class="text-xs text-dim mb-1">Öğretmenin seçimi</p>
-                      <div class="flex flex-wrap gap-1">
-                        @for (c of content()!.outcomeCodes; track c) {
-                          <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-panel border border-line/10">{{ c }}</span>
-                        } @empty { <span class="text-xs text-dim">—</span> }
-                      </div>
-                    </div>
-                    <div>
-                      <p class="text-xs text-dim mb-1">AI önerisi</p>
-                      <div class="flex flex-wrap gap-1">
-                        @for (c of ai()!.outcomeCodes; track c) {
-                          <span class="font-mono text-xs px-1.5 py-0.5 rounded border"
-                            [class]="content()!.outcomeCodes.includes(c) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'">{{ c }}</span>
-                        } @empty { <span class="text-xs text-dim">—</span> }
-                      </div>
-                    </div>
-                  </div>
-                  @if (outcomesDiffer()) {
-                    <button (click)="applyOutcomes()" [disabled]="busy()"
-                      class="mt-2 text-xs px-2 py-1 rounded da-grad text-white disabled:opacity-60">Kazanımları uygula</button>
-                  }
-                </div>
-                <div>
-                  <p class="font-semibold text-dim text-xs uppercase tracking-wide mb-1">Etiketler</p>
-                  <div class="grid grid-cols-2 gap-3">
-                    <div>
-                      <p class="text-xs text-dim mb-1">Öğretmenin seçimi</p>
-                      <div class="flex flex-wrap gap-1">
-                        @for (t of content()!.tags; track t) { <span class="text-xs px-1.5 py-0.5 rounded bg-panel border border-line/10">{{ t }}</span> } @empty { <span class="text-xs text-dim">—</span> }
-                      </div>
-                    </div>
-                    <div>
-                      <p class="text-xs text-dim mb-1">AI önerisi</p>
-                      <div class="flex flex-wrap gap-1">
-                        @for (t of ai()!.tags; track t) {
-                          <span class="text-xs px-1.5 py-0.5 rounded border"
-                            [class]="content()!.tags.includes(t) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'">{{ t }}</span>
-                        } @empty { <span class="text-xs text-dim">—</span> }
-                      </div>
-                    </div>
-                  </div>
-                  @if (tagsDiffer()) {
-                    <button (click)="applyTags()" [disabled]="busy()"
-                      class="mt-2 text-xs px-2 py-1 rounded da-grad text-white disabled:opacity-60">Etiketleri uygula</button>
-                  }
-                </div>
-                <div class="flex gap-6 text-xs text-dim">
-                  <span>Zorluk: <b class="text-ink">{{ content()!.difficulty || '—' }}</b> · AI: {{ ai()!.difficulty || '—' }}</span>
-                  <span>Sınıf: <b class="text-ink">{{ formatContentGradeLevels(content()!.gradeLevels) }}</b> · AI: {{ ai()!.gradeLevel ?? '—' }}</span>
-                  <span>Ders: <b class="text-ink">{{ formatContentSubjects(content()!.subjects) }}</b> · AI: {{ ai()!.subject ?? '—' }}</span>
-                </div>
-              </div>
-            }
-          </div>
-
-          <textarea placeholder="Editör yorumu (opsiyonel)" [(ngModel)]="comment" rows="3"
-            class="w-full px-3 py-2 border border-line/10 rounded mb-3 focus:border-brand-400 focus:ring-2 focus:ring-brand-100 outline-none"></textarea>
-          <div class="flex gap-2 flex-wrap">
-            <button [disabled]="busy()" (click)="decide('Approved')" class="px-3 py-2 bg-emerald-600 text-white rounded hover:bg-emerald-700 disabled:opacity-60">Onayla</button>
-            <button [disabled]="busy()" (click)="decide('RevisionRequested')" class="px-3 py-2 bg-amber-500 text-white rounded hover:bg-amber-600 disabled:opacity-60">Revizyon İste</button>
-            <button [disabled]="busy()" (click)="decide('Rejected')" class="px-3 py-2 bg-rose-600 text-white rounded hover:bg-rose-700 disabled:opacity-60">Reddet</button>
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="font-semibold text-ink">Oyun Önizleme (sandbox)</h2>
-            @if (playUrlRaw()) {
-              <a [href]="playUrlRaw()" target="_blank" rel="noopener"
-                class="text-xs text-brand-600 hover:underline">Yeni sekmede aç ↗</a>
-            }
-          </div>
-          @if (playUrl()) {
-            <iframe [src]="playUrl()" sandbox="allow-scripts"
-              class="w-full h-[480px] border border-line/10 rounded bg-surface" title="oyun-önizleme"></iframe>
-            <p class="text-xs text-dim mt-1.5">Oyun güvenli bir sandbox içinde çalışır; tam ekran için yeni sekmede açabilirsiniz.</p>
-          } @else if (playError()) {
-            <p class="text-sm text-rose-700">Oyun önizlemesi yüklenemedi: {{ playError() }}</p>
-          } @else {
-            <div class="flex items-center gap-2 text-sm text-dim h-[120px] justify-center border border-dashed border-line/20 rounded">
-              Oyun önizlemesi hazırlanıyor…
+    <div class="layout">
+      <div class="side-col"><da-account-side /></div>
+      <div class="layout-main">
+        <a class="back-link" routerLink="/editor/queue"><svg daIcon="arrowLeft"></svg>Editör Paneli</a>
+        @if (!item()) {
+          <div class="card pad"><div class="empty"><svg daIcon="sparkles"></svg><p>Yükleniyor…</p></div></div>
+        } @else {
+          <section class="card review-page">
+            <div class="modal-head">
+              <span class="rv-ic"><svg [daIcon]="meta().icon"></svg></span>
+              <div><h2>{{ item()!.title }}</h2><small>{{ meta().label }} · AI skoru {{ item()!.aiScore }}</small></div>
+              @if (playUrlRaw()) { <a class="btn btn-ghost btn-sm" [href]="playUrlRaw()" target="_blank" rel="noopener"><svg daIcon="maximize"></svg>Yeni sekmede aç</a> }
             </div>
-          }
-        </div>
-      </section>
-    }
+            <div class="rv-grid">
+              <div class="rv-preview">
+                @if (playUrl()) {
+                  <div class="player">
+                    <!-- Önizleme sandbox içinde; allow-same-origin YOK (güvenilmeyen öğretmen paketi). -->
+                    <iframe class="player-frame" [src]="playUrl()" sandbox="allow-scripts" referrerpolicy="no-referrer" [title]="item()!.title + ' önizleme'"></iframe>
+                  </div>
+                } @else if (playError()) {
+                  <div class="notice"><svg daIcon="alert"></svg> {{ playError() }}</div>
+                } @else {
+                  <div class="notice"><svg daIcon="info"></svg> Önizleme hazırlanıyor…</div>
+                }
+
+                <div class="rv-info card"><img [src]="meta().cover" alt="Kapak" />
+                  <div><h3>{{ item()!.title }}</h3>
+                    @if (content()?.source === 'AiStudio') { <span class="tag tg-violet">AI Oyun Stüdyosu ile üretildi{{ content()!.generatedByModel ? ' · ' + content()!.generatedByModel : '' }}</span> }
+                    <dl class="kv small">
+                      <dt>Ders</dt><dd>{{ formatContentSubjects(content()?.subjects) }}</dd>
+                      <dt>Sınıf</dt><dd>{{ formatContentGradeLevels(content()?.gradeLevels) }}</dd>
+                      <dt>Zorluk</dt><dd>{{ content()?.difficulty || '—' }}</dd>
+                      <dt>Kazanımlar</dt><dd>{{ content()?.outcomeCodes?.join(', ') || '—' }}</dd>
+                      <dt>Etiketler</dt><dd>{{ content()?.tags?.join(', ') || '—' }}</dd>
+                    </dl>
+                  </div>
+                </div>
+
+                <section class="card pad">
+                  <h3 class="h-sm">AI Raporu</h3>
+                  @if (report(); as r) {
+                    <p class="small"><b>Skor:</b> {{ r.score }} · <b>Karar:</b> {{ r.decision }}</p>
+                    @if (r.criticalFlags.length > 0) {
+                      <div class="rv-reports"><h3 class="h-sm"><svg daIcon="flag"></svg>Kritik Bulgular</h3><ul>@for (f of r.criticalFlags; track f) { <li><p>{{ f }}</p></li> }</ul></div>
+                    }
+                    @if (r.warnings.length > 0) {
+                      <div class="notice"><svg daIcon="alert"></svg><div><b>Uyarılar</b><ul>@for (f of r.warnings; track f) { <li>{{ f }}</li> }</ul></div></div>
+                    }
+                    @if (llmRows().length > 0) {
+                      <details class="rv-history"><summary>AI değerlendirme detayı</summary>
+                        <ul class="llm-rows">
+                          @for (row of llmRows(); track $index) {
+                            <li [style.padding-left.px]="row.depth * 14">
+                              @if (row.header) { <b>{{ row.label }}</b> }
+                              @else if (row.label) { <span class="muted">{{ row.label }}:</span> {{ row.value }} }
+                              @else { • {{ row.value }} }
+                            </li>
+                          }
+                        </ul>
+                      </details>
+                    }
+                    @if (llmParseFailed()) { <details class="rv-history"><summary>LLM ham yanıt</summary><pre class="llm-raw">{{ r.llmRawJson }}</pre></details> }
+                  } @else {
+                    <p class="muted small">Rapor yükleniyor…</p>
+                  }
+                </section>
+
+                <section class="card pad">
+                  <h3 class="h-sm">AI Meta Veri Önerisi @if (ai()) { <small>güven %{{ aiConfidencePct() }}</small> }</h3>
+                  @if (!content()) { <p class="muted small">Yükleniyor…</p> }
+                  @else if (!ai()) { <p class="muted small">Bu içerik için AI önerisi kaydedilmemiş.</p> }
+                  @else {
+                    <div class="two">
+                      <div><p class="sel-label">Kazanımlar — öğretmen</p><div class="tags">@for (c of content()!.outcomeCodes; track c) { <span class="tag tg-gray">{{ c }}</span> } @empty { <span class="muted">—</span> }</div></div>
+                      <div><p class="sel-label">Kazanımlar — AI</p><div class="tags">@for (c of ai()!.outcomeCodes; track c) { <span class="tag" [class.tg-green]="content()!.outcomeCodes.includes(c)" [class.tg-amber]="!content()!.outcomeCodes.includes(c)">{{ c }}</span> } @empty { <span class="muted">—</span> }</div></div>
+                    </div>
+                    @if (outcomesDiffer()) { <button type="button" class="btn btn-soft btn-sm" [disabled]="busy()" (click)="applyOutcomes()">Kazanımları uygula</button> }
+                    <div class="two">
+                      <div><p class="sel-label">Etiketler — öğretmen</p><div class="tags">@for (t of content()!.tags; track t) { <span class="tag tg-gray">{{ t }}</span> } @empty { <span class="muted">—</span> }</div></div>
+                      <div><p class="sel-label">Etiketler — AI</p><div class="tags">@for (t of ai()!.tags; track t) { <span class="tag" [class.tg-green]="content()!.tags.includes(t)" [class.tg-amber]="!content()!.tags.includes(t)">{{ t }}</span> } @empty { <span class="muted">—</span> }</div></div>
+                    </div>
+                    @if (tagsDiffer()) { <button type="button" class="btn btn-soft btn-sm" [disabled]="busy()" (click)="applyTags()">Etiketleri uygula</button> }
+                    <p class="hint">Zorluk: <b>{{ content()!.difficulty || '—' }}</b> (AI: {{ ai()!.difficulty || '—' }}) · Sınıf: <b>{{ formatContentGradeLevels(content()!.gradeLevels) }}</b> (AI: {{ ai()!.gradeLevel ?? '—' }}) · Ders: <b>{{ formatContentSubjects(content()!.subjects) }}</b> (AI: {{ ai()!.subject ?? '—' }})</p>
+                  }
+                </section>
+              </div>
+
+              <div class="rv-side">
+                <h3 class="h-sm">Değerlendirme Kriterleri <small>({{ meta().label }} için {{ criteria().length }} kriter)</small></h3>
+                <div class="legend"><span><svg daIcon="check"></svg>Uygun</span><span><svg daIcon="x"></svg>Uygun Değil</span></div>
+                <ol class="crit">
+                  @for (k of criteria(); track k.key; let i = $index) {
+                    <li><span class="cn">{{ i + 1 }}</span><span class="cq">{{ k.q }}</span>
+                      <div class="tri" role="radiogroup" [attr.aria-label]="k.q">
+                        <button type="button" data-v="pass" role="radio" title="Uygun" aria-label="Uygun" [class.on]="crit()[k.key] === 'pass'" [attr.aria-checked]="crit()[k.key] === 'pass'" (click)="mark(k.key, 'pass')"><svg daIcon="check"></svg></button>
+                        <button type="button" data-v="fail" role="radio" title="Uygun Değil" aria-label="Uygun Değil" [class.on]="crit()[k.key] === 'fail'" [attr.aria-checked]="crit()[k.key] === 'fail'" (click)="mark(k.key, 'fail')"><svg daIcon="x"></svg></button>
+                      </div>
+                    </li>
+                  }
+                </ol>
+                <label class="fld"><span class="h-sm">Editör Notu</span>
+                  <textarea id="rv-comment" rows="3" maxlength="1000" placeholder="İçerik hakkındaki notlarınızı buraya yazın..." [(ngModel)]="comment"></textarea></label>
+                <p class="form-error" role="alert" [hidden]="!error()">{{ error() }}</p>
+                <div class="rv-actions">
+                  <button type="button" class="btn btn-warn-outline" [disabled]="busy()" (click)="decide('RevisionRequested')"><svg daIcon="refresh"></svg>Düzeltme İste</button>
+                  <button type="button" class="btn btn-success" [disabled]="busy()" (click)="decide('Approved')"><svg daIcon="check"></svg>Yayınla</button>
+                </div>
+                <button type="button" class="btn btn-danger-outline btn-block" [disabled]="busy()" (click)="decide('Rejected')"><svg daIcon="x"></svg>Reddet</button>
+              </div>
+            </div>
+          </section>
+        }
+      </div>
+    </div>
   `,
 })
 export class EditorReviewComponent implements OnInit {
@@ -211,6 +173,8 @@ export class EditorReviewComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly confirm = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
 
   readonly formatContentSubjects = formatContentSubjects;
   readonly formatContentGradeLevels = formatContentGradeLevels;
@@ -224,6 +188,20 @@ export class EditorReviewComponent implements OnInit {
   readonly playError = signal<string | null>(null);
   readonly busy = signal(false);
   comment = '';
+  readonly error = signal('');
+
+  readonly meta = computed(() => typeMeta(this.content()?.type));
+  readonly criteria = computed(() => CRITERIA[this.content()?.type ?? 'Game'] ?? []);
+  /** Kriter durumları: pass / fail (işaretsizse yok). */
+  readonly crit = signal<Record<string, 'pass' | 'fail'>>({});
+
+  mark(key: string, v: 'pass' | 'fail'): void {
+    this.crit.update((s) => {
+      const n = { ...s };
+      if (n[key] === v) delete n[key]; else n[key] = v;
+      return n;
+    });
+  }
 
   /** LLM ham JSON'ı okunabilir, girintili satırlara dönüştürür. */
   readonly llmRows = computed<LlmRow[]>(() => {
@@ -349,13 +327,35 @@ export class EditorReviewComponent implements OnInit {
     });
   }
 
-  decide(decision: Decision): void {
+  /**
+   * Prototipteki karar kuralları: düzeltme/ret için en az bir "Uygun Değil" kriteri veya açıklama gerekir;
+   * uygun olmayan kriterler öğretmene giden editör notuna madde madde eklenir.
+   */
+  async decide(decision: Decision): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
+    const fails = this.criteria().filter((k) => this.crit()[k.key] === 'fail');
+    const note = this.comment.trim();
+    if (decision !== 'Approved' && !fails.length && !note) {
+      this.error.set('Gerekçe gerekli: en az bir kriteri “Uygun Değil” olarak işaretleyin veya açıklama yazın.');
+      return;
+    }
+    if (decision === 'Approved' && fails.length) {
+      const ok = await this.confirm.ask({ title: 'Yine de yayınla?', text: `${fails.length} kriter “Uygun Değil” olarak işaretli. İçeriği yine de yayınlamak istiyor musunuz?`, okText: 'Yayınla' });
+      if (!ok) return;
+    }
+    this.error.set('');
+    const comment = fails.length
+      ? `Düzeltilmesi gereken noktalar:\n${fails.map((k) => '- ' + k.neg).join('\n')}${note ? '\n\n' + note : ''}`
+      : note;
     this.busy.set(true);
-    this.api.post(`/review/${id}/decision`, { decision, comment: this.comment }).subscribe({
-      next: () => { this.busy.set(false); this.router.navigate(['/editor/queue']); },
-      error: () => this.busy.set(false),
+    this.api.post(`/review/${id}/decision`, { decision, comment }).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.toast.show({ Approved: 'İçerik onaylandı ve yayına alınıyor.', RevisionRequested: 'Düzeltme isteği gönderildi.', Rejected: 'İçerik reddedildi.' }[decision], 'success');
+        this.router.navigate(['/editor/queue']);
+      },
+      error: () => { this.busy.set(false); this.error.set('Karar kaydedilemedi. Lütfen tekrar deneyin.'); },
     });
   }
 }

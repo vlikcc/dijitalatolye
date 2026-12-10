@@ -145,7 +145,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
     submit.flush({ id: 'content-123', state: 'Submitted' });
     tick();
 
-    expect(navSpy).toHaveBeenCalledWith(['/teacher/contents']);
+    expect(navSpy).toHaveBeenCalledWith(['/teacher/contents'], { queryParams: { tab: 'game' } });
     expect(component.submitting()).toBeFalse();
   }));
 

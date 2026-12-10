@@ -5,14 +5,18 @@ module.exports = {
   corePlugins: {
     // Angular Material kendi reset'ini sağladığı için Tailwind preflight devre dışı bırakılır.
     preflight: false,
+    // Tasarım sistemindeki (src/atolye.css) .container sınıfı tam genişlik + sayfa kenar boşluğu kullanır;
+    // Tailwind'in kırılım noktalı max-width'leri onu bozmasın.
+    container: false,
   },
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        display: ['"Space Grotesk"', 'Inter', 'sans-serif'],
-        serif: ['"Instrument Serif"', 'Georgia', 'serif'],
-        script: ['"Dancing Script"', '"Instrument Serif"', 'cursive'],
+        // Frontend tasarım sistemiyle aynı aileler (src/fonts.css)
+        sans: ['Nunito', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        display: ['Poppins', 'Nunito', 'sans-serif'],
+        serif: ['Poppins', 'Nunito', 'sans-serif'],
+        script: ['Pacifico', '"Brush Script MT"', 'cursive'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       colors: {

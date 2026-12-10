@@ -1,91 +1,114 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
+import { ChangeDetectionStrategy, Component, ElementRef, signal, viewChild } from '@angular/core';
+import { IconDirective } from '@shared/ui/icon.directive';
 
+/** Prototipteki PublicPages.about — Hakkımızda. */
 @Component({
   selector: 'da-about',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule],
+  imports: [IconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: contents' },
   template: `
-    <div class="bg-surface">
-      <section class="relative overflow-hidden">
-        <div class="absolute inset-0 da-dream-bg" aria-hidden="true"></div>
-        <div class="absolute -top-24 -right-24 w-96 h-96 bg-accent-200/30 rounded-full blur-3xl" aria-hidden="true"></div>
-        <div class="relative max-w-5xl mx-auto px-4 pt-16 pb-20 text-center">
-          <span class="inline-block text-xs font-semibold tracking-widest uppercase text-brand-700">Hakkımızda</span>
-          <h1 class="mt-3 text-4xl md:text-5xl font-extrabold tracking-tight text-ink">
-            Türkiye'nin <span class="bg-clip-text text-transparent bg-gradient-to-r from-brand-700 to-accent-500">öğretmen üretici</span> dijital içerik platformu
-          </h1>
-          <p class="mt-5 text-lg text-muted max-w-3xl mx-auto leading-relaxed">
-            DijitalAtölye, K-12 öğretmenlerinin ürettiği interaktif HTML/JS içerikleri AI ön incelemesinden geçirip
-            editör onayıyla yayınlayan, MEB müfredatına bağlı, sandbox güvenli bir açık eğitim platformudur.
-          </p>
+    <section class="about-page">
+      <div class="about-container">
+        <div class="about-top-hero">
+          <div class="about-hero-left">
+            <h1 class="about-main-title">Hakkımızda</h1>
+            <p class="about-hero-desc">
+              Dijital Atölye; İzmir İl Millî Eğitim Müdürlüğü ile Bilim Eğitim ve Sanat Derneği iş birliğinde hayata geçirilen, öğretmenlerin mesleki birikimlerini ve yaratıcı fikirlerini nitelikli dijital eğitim içeriklerine dönüştürmeyi amaçlayan yeni nesil bir eğitim teknolojileri ve içerik geliştirme merkezidir. Kamu otoritesinin saha gücü ile sivil toplumun bilimsel, yenilikçi ve sanatsal vizyonunu aynı çatı altında buluşturan bu yapı, eğitimde dijital dönüşümün en güçlü öznesi olarak öğretmeni merkeze alır.
+            </p>
+            <p class="about-hero-desc">
+              Günümüz dünyasında bilgiye erişim hızlanırken; pedagojik süzgeçten geçmiş, bilimsel olarak doğru ve estetik açıdan güçlü öğrenme materyallerine duyulan ihtiyaç her geçen gün artmaktadır. Dijital Atölye, öğretmenlerimizi dijital içeriklerin yalnızca kullanıcısı olmaktan çıkarıp bu dönüşümün doğrudan tasarımcısı ve öncüsü konumuna taşımak için kurulmuştur.
+            </p>
+            <button type="button" class="about-cta-btn" id="about-toggle-btn" [attr.aria-expanded]="more()" aria-controls="about-more-section" (click)="toggle()">
+              <span>{{ more() ? 'Daha Az Bilgi' : 'Daha Fazla Bilgi' }}</span>
+              <svg daIcon="chevronDown" [style.transform]="more() ? 'rotate(180deg)' : 'rotate(0deg)'"></svg>
+            </button>
+          </div>
+          <div class="about-hero-art">
+            <img src="assets/atolye/hakkmzd.png" alt="Dijital Atölye öğretmen ekibi">
+            <div class="about-script-wrap">
+              <p class="about-script-text about-script-wrap-text">Eğitimin Geleceğini<br>Öğretmenlerimizin Üretkenliğiyle Tasarlıyoruz</p>
+              <svg class="about-script-swash" viewBox="0 0 260 18" aria-hidden="true">
+                <path d="M4 13 Q 120 3 254 8" fill="none" stroke="url(#ab-swash)" stroke-width="3.2" stroke-linecap="round"/>
+                <defs>
+                  <linearGradient id="ab-swash" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+                    <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.95"/>
+                    <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.2"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+          </div>
         </div>
-      </section>
 
-      <section class="max-w-5xl mx-auto px-4 py-16 grid md:grid-cols-2 gap-10 items-center">
-        <div>
-          <div class="inline-flex w-12 h-12 rounded-xl bg-brand-100 text-brand-700 items-center justify-center mb-4">
-            <mat-icon style="font-size:24px;width:24px;height:24px">flag</mat-icon>
-          </div>
-          <h2 class="text-3xl font-extrabold text-ink">Misyonumuz</h2>
-          <p class="mt-3 text-muted leading-relaxed">
-            Türkiye'deki her sınıfa, müfredata uygun ve güvenli interaktif içerikleri saniyeler içinde ulaştırmak.
-            Öğretmenlerin yaratıcılığını çoğaltmak, öğrencilere zengin dijital deneyimler sunmak.
-          </p>
-        </div>
-        <div>
-          <div class="inline-flex w-12 h-12 rounded-xl bg-accent-100 text-accent-600 items-center justify-center mb-4">
-            <mat-icon style="font-size:24px;width:24px;height:24px">favorite</mat-icon>
-          </div>
-          <h2 class="text-3xl font-extrabold text-ink">Vizyonumuz</h2>
-          <p class="mt-3 text-muted leading-relaxed">
-            Türkiye'nin en geniş açık dijital eğitim içerik kütüphanesi olmak. Her öğretmenin üretici, her öğrencinin
-            keşfeden, her ailenin güvenen olduğu bir ekosistem inşa etmek.
-          </p>
-        </div>
-      </section>
+        <div id="about-more-section" #moreSection class="about-more-section" [hidden]="!more()">
+        <div class="about-cards-row about-cards-2" id="about-details">
+          <article class="about-mvd-card">
+            <div class="about-mvd-body">
+              <h2>Misyonumuz</h2>
+              <p>İzmir İl Millî Eğitim Müdürlüğü ile Bilim, Eğitim ve Sanat Derneği iş birliğiyle; öğretmenlerin mesleki birikimlerini, pedagojik deneyimlerini ve yaratıcılıklarını bilimsel temelli, estetik ve etkileşimli dijital eğitim içeriklerine dönüştürmelerini sağlamak. Öğretmenler arası ortak üretim kültürünü ve dijital yetkinlikleri güçlendirerek; yenilikçi eğitim uygulamalarını yaygınlaştırmak, öğrencilerin öğrenme deneyimlerini zenginleştiren nitelikli ve erişilebilir materyalleri eğitim ekosistemiyle buluşturmak.</p>
+            </div>
+          </article>
 
-      <section class="bg-panel py-16">
-        <div class="max-w-5xl mx-auto px-4">
-          <h2 class="text-3xl font-extrabold text-ink text-center">Değerlerimiz</h2>
-          <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            @for (v of values; track v.title) {
-              <div class="rounded-2xl bg-surface border border-line/15 p-6 hover:border-brand-300 hover:shadow-md transition">
-                <div class="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 inline-flex items-center justify-center mb-3">
-                  <mat-icon style="font-size:20px;width:20px;height:20px">{{ v.icon }}</mat-icon>
-                </div>
-                <h3 class="font-semibold text-ink">{{ v.title }}</h3>
-                <p class="mt-1.5 text-sm text-muted leading-relaxed">{{ v.desc }}</p>
-              </div>
-            }
-          </div>
-        </div>
-      </section>
+          <article class="about-mvd-card">
+            <div class="about-mvd-body">
+              <h2>Vizyonumuz</h2>
+              <p>İzmir’den doğan kamu ve sivil toplum sinerjisiyle, Türkiye’nin eğitimde dijital dönüşümüne yön veren öncü ve referans içerik geliştirme merkezi olmak; öğretmen liderliğinde gelişen, yenilikçi ve sürdürülebilir bir dijital eğitim ekosistemi inşa etmek.</p>
+            </div>
+          </article>
 
-      <section class="py-20">
-        <div class="max-w-4xl mx-auto px-4 text-center">
-          <h2 class="text-3xl font-extrabold text-ink">Yolculuğumuza katılın</h2>
-          <p class="mt-3 text-muted">İçerik üretmek, denetlemek veya keşfetmek — yeriniz hazır.</p>
-          <div class="mt-6 flex justify-center gap-3">
-            <a routerLink="/register" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl da-grad text-white font-semibold shadow-md shadow-brand-600/20">
-              Hesap aç
-              <mat-icon style="font-size:16px;width:16px;height:16px">arrow_forward</mat-icon>
-            </a>
-            <a routerLink="/discover" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-line/15 text-muted hover:border-brand-300 hover:text-brand-700">İçerikleri keşfet</a>
+        </div>
+
+        <section class="about-mvd-card about-values-card">
+          <div class="about-mvd-body">
+            <h2>Değerlerimiz</h2>
+            <ul class="about-values-grid">
+              <li><div><b>Öğretmen Liderliği</b><p>Öğretmenlerin saha deneyimini, entelektüel birikimini ve yaratıcı potansiyelini dijital dönüşümün merkezinde konumlandırırız.</p></div></li>
+              <li><div><b>Bilimsellik ve Pedagojik Nitelik</b><p>Üretilen her içeriğin bilimsel doğruluğunu, müfredata ve çağdaş pedagojik ilkelere uygunluğunu güvence altına alırız.</p></div></li>
+              <li><div><b>Yenilikçilik ve Estetik</b><p>Gelişen eğitim teknolojilerini yakından izlemekle kalmaz; bilimi, eğitim tasarımını ve sanatsal estetiği harmanlayarak özgün öğrenme araçlarına dönüştürürüz.</p></div></li>
+              <li><div><b>Kolektif Üretim ve İş Birliği</b><p>Kamu ve sivil toplum gücünü birleştirir; öğretmenler arası akran öğrenmesini, disiplinler arası çalışmayı ve paylaşım kültürünü büyütürüz.</p></div></li>
+              <li><div><b>Kapsayıcılık ve Erişilebilirlik</b><p>Dijital öğrenme materyallerini, farklı öğrenme stillerine ve özel ihtiyaçlara sahip tüm öğrencilerin eşit fırsatlarla yararlanabileceği evrensel tasarım ilkeleriyle geliştiririz.</p></div></li>
+              <li><div><b>Etik, Telif ve Veri Güvenliği</b><p>Fikri mülkiyet haklarını, öğretmen emeğini, kişisel verilerin gizliliğini ve akademik dürüstlüğü koruruz.</p></div></li>
+              <li><div><b>Sürdürülebilirlik ve Ölçeklenebilirlik</b><p>Anlık çözümler yerine; güncellenebilir, uzun ömürlü ve Türkiye genelindeki eğitim ortamlarına uyarlanabilir modeller üretiriz.</p></div></li>
+            </ul>
+          </div>
+        </section>
+
+        <div class="about-bottom-split about-bottom-text">
+          <div class="about-team-col">
+            <div class="about-team-text">
+              <h2>Nasıl Çalışıyoruz?</h2>
+              <p>Dijital Atölye, farklı branşlardan öğretmenlerin, eğitim teknologlarının ve tasarım uzmanlarının bir araya geldiği disiplinler arası bir ortak üretim alanıdır. Atölyemizde fikir aşamasından son ürüne kadar tüm süreçler; bilimsel doğruluk, çağdaş pedagojik ilkeler, görsel estetik ve evrensel erişilebilirlik standartları doğrultusunda yürütülür.</p>
+              <ul class="about-how-list">
+                <li><span class="val-chk"><svg daIcon="check"></svg></span><div><b>Eğitim ve Mentorluk:</b> Öğretmenlerimizin dijital içerik üretimi, öğretim tasarımı ve güncel eğitim teknolojileri alanındaki yetkinliklerini uygulamalı atölyelerle destekleriz.</div></li>
+                <li><span class="val-chk"><svg daIcon="check"></svg></span><div><b>Ortak Üretim ve Tasarım:</b> Sınıf içi deneyimleri; bilimsel yaklaşımlar ve sanatsal estetikle harmanlayarak etkileşimli, özgün ve öğrencinin merak duygusunu besleyen materyallere dönüştürürüz.</div></li>
+                <li><span class="val-chk"><svg daIcon="check"></svg></span><div><b>Kalite Güvencesi ve Paylaşım:</b> Geliştirilen her içeriği pedagojik, bilimsel ve teknik incelemeden geçirerek tüm eğitim paydaşlarının güvenle kullanabileceği açık ve erişilebilir bir havuzda buluştururuz.</div></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="about-what-col">
+            <div class="about-what-text">
+              <h2>İzmir’den Türkiye’ye Uzanan Bir Eğitim Ekosistemi</h2>
+              <p>İzmir’in güçlü eğitim kültüründen doğan Dijital Atölye, yerel düzeyde başlattığı bu kolektif üretim hareketini ulusal ölçekte örnek alınan, sürdürülebilir bir modele dönüştürmeyi hedefler. Üretilen her bir dijital materyal; farklı öğrenme stillerine sahip öğrencilerin nitelikli eğitime fırsat eşitliği çerçevesinde ulaşmasına hizmet ederken, öğretmenler arası dayanışma ve paylaşım kültürünü de kalıcı hale getirir.</p>
+              <p class="about-team-quote">Telif haklarına, öğretmen emeğine, veri güvenliğine ve akademik dürüstlüğe tavizsiz bağlılığıyla Dijital Atölye; sınıflardaki deneyimi dijital dünyaya taşıyan, geleceğin öğrenme ortamlarını bugünden inşa eden yaşayan bir eğitim laboratuvarıdır.</p>
+            </div>
           </div>
         </div>
-      </section>
-    </div>
+        </div>
+      </div>
+    </section>
   `,
 })
 export class AboutComponent {
-  readonly values = [
-    { icon: 'verified_user', title: 'Güvenlik önce', desc: 'Her içerik AI + statik analiz + sandbox iframe ile çocuklarınız için izole çalışır.' },
-    { icon: 'memory', title: 'Akıllı moderasyon', desc: 'AI ön inceleme; pedagojik kalite, müfredat uyumu ve risk değerlendirmesi otomatik raporlanır.' },
-    { icon: 'menu_book', title: 'Müfredata bağlı', desc: 'Her içerik MEB kazanım koduna eşlenir; öğretmen kazanıma göre filtreler.' },
-    { icon: 'group', title: 'Şeffaf süreç', desc: 'AI raporu, editör kararı, audit log — her adım izlenebilir ve denetlenebilir.' },
-  ];
+  readonly more = signal(false);
+  private readonly moreSection = viewChild<ElementRef<HTMLElement>>('moreSection');
+
+  toggle(): void {
+    const open = !this.more();
+    this.more.set(open);
+    if (open) setTimeout(() => this.moreSection()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
 }
