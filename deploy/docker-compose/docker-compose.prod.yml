@@ -439,7 +439,7 @@ services:
       Minio__AccessKey: ${MINIO_AIMODERATION_ACCESS_KEY:-svc-aimoderation}
       Minio__SecretKey: ${MINIO_AIMODERATION_SECRET_KEY:?MINIO_AIMODERATION_SECRET_KEY is required}
       Minio__UseSsl: "false"
-      Llm__Provider: ${AIMODERATION_PROVIDER:-evren}
+      Llm__Provider: ${AIMODERATION_PROVIDER:-gemini}
       Llm__EvrenApiKey: ${EVREN_API_KEY:-}
       Llm__EvrenEndpoint: ${EVREN_BASE_URL:-https://evren-llmapi.ssyz.org.tr/v1}
       Llm__EvrenModels: ${EVREN_MODERATION_MODELS:-deepseek-v4.1-flash,glm-5.3,qwen3.8-flash-next}
@@ -448,7 +448,7 @@ services:
       Llm__DeepSeekEndpoint: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}/v1
       Llm__DeepSeekMaxTokens: ${DEEPSEEK_MAX_TOKENS:-2048}
       Llm__GeminiApiKey: ${GEMINI_API_KEY:-}
-      Llm__GeminiModel: ${GEMINI_MODEL:-gemini-1.5-pro}
+      Llm__GeminiModels: ${GEMINI_MODERATION_MODELS:-gemini-3.8-flash,gemini-3.6-flash}
       Llm__AnthropicApiKey: ${ANTHROPIC_API_KEY:-}
       Llm__AnthropicModel: ${ANTHROPIC_MODEL:-claude-3-5-sonnet-20241022}
     expose: ["8080"]

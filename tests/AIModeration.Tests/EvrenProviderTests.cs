@@ -87,9 +87,10 @@ public sealed class EvrenProviderTests
     }
 
     [Fact]
-    public void Provider_option_defaults_to_evren()
+    public void Evren_is_selected_only_when_configured()
     {
-        new LlmProviderOptions().UsesEvren.Should().BeTrue();
+        new LlmProviderOptions { Provider = "evren" }.UsesEvren.Should().BeTrue();
+        new LlmProviderOptions().UsesEvren.Should().BeFalse();
         new LlmProviderOptions { Provider = "deepseek" }.UsesEvren.Should().BeFalse();
         new LlmProviderOptions { EvrenModels = " a , ,b " }.EvrenModelList.Should().Equal("a", "b");
     }
@@ -115,6 +116,7 @@ public sealed class EvrenProviderTests
 public sealed class LlmRegistrationTests
 {
     [Theory]
+    [InlineData("gemini", typeof(GeminiProvider))]
     [InlineData("evren", typeof(EvrenProvider))]
     [InlineData("deepseek", typeof(DeepSeekProvider))]
     public void Registers_provider_from_config_with_valid_resilience_options(string provider, Type expected)
