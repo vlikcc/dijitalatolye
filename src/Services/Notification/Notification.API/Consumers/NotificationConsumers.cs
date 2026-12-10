@@ -225,6 +225,7 @@ public sealed class ContentPublishedConsumer : BaseNotificationConsumer, IConsum
     public async Task Consume(ConsumeContext<ContentPublishedV1> context)
     {
         var msg = context.Message;
+        if (msg.IsReplay) return; // arama dizini yeniden doldurma: yazara tekrar bildirim gitmesin
         await EmitAsync(msg.AuthorUserId, "ContentPublished", "İçeriğiniz yayında!",
             $"\"{msg.Title}\" içeriğiniz yayınlandı: {msg.PlayUrl}", msg.PlayUrl, context.CancellationToken);
     }

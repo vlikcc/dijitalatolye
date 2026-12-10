@@ -11,6 +11,8 @@ public interface ISearchIndexer
     Task IndexAsync(ContentSearchDocument doc, CancellationToken ct = default);
     Task RemoveAsync(Guid contentId, CancellationToken ct = default);
     Task<ReindexResult> ReindexAsync(CancellationToken ct = default);
+    /// <summary>Bir yazarın tüm yayımlanmış içeriklerinde yazar adını günceller; güncellenen belge sayısını döndürür.</summary>
+    Task<int> UpdateAuthorNameAsync(Guid authorUserId, string displayName, CancellationToken ct = default);
 }
 
 public sealed record ReindexResult(int Indexed, bool IndexRecreated);
@@ -45,6 +47,32 @@ public sealed class ElasticSearchIndexer : ISearchIndexer
 
     public async Task RemoveAsync(Guid contentId, CancellationToken ct = default) =>
         await _client.DeleteAsync<ContentSearchDocument>(contentId.ToString(), d => d.Index(IndexName), ct);
+
+    public async Task<int> UpdateAuthorNameAsync(Guid authorUserId, string displayName, CancellationToken ct = default)
+    {
+        // "N" biçimi tek belirteçtir: hem açık keyword eşlemesinde hem de eski dizinlerdeki dinamik text eşlemesinde eşleşir.
+        var resp = await _client.SearchAsync<ContentSearchDocument>(s => s
+            .Index(IndexName)
+            .Size(1000)
+            .Query(q => q.Term(t => t.Field(f => f.AuthorUserId!).Value(authorUserId.ToString("N")))), ct);
+        if (!resp.IsValidResponse)
+        {
+            _logger.LogWarning("Author docs search failed: {Err}", resp.DebugInformation);
+            return 0;
+        }
+
+        var docs = resp.Documents.Where(d => d.AuthorName != displayName).ToList();
+        if (docs.Count == 0) return 0;
+        foreach (var d in docs) d.AuthorName = displayName;
+
+        var bulk = await _client.BulkAsync(b =>
+        {
+            b.Index(IndexName);
+            foreach (var d in docs) b.Index(d, i => i.Id(d.Id.ToString()));
+        }, ct);
+        if (!bulk.IsValidResponse) _logger.LogWarning("Author name bulk update failed: {Err}", bulk.DebugInformation);
+        return docs.Count;
+    }
 
     public async Task<ReindexResult> ReindexAsync(CancellationToken ct = default)
     {
@@ -128,6 +156,7 @@ public sealed class ElasticSearchIndexer : ISearchIndexer
                     .IntegerNumber(n => n.GradeLevels)
                     .Keyword(k => k.OutcomeCodes)
                     .Keyword(k => k.Tags)
+                    .Keyword(k => k.AuthorUserId!)
                     .Keyword(k => k.AuthorName!)
                     .Date(d => d.PublishedAt)
                     .IntegerNumber(n => n.Views)

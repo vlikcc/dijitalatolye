@@ -17,6 +17,7 @@ builder.Services.AddSingleton(new ElasticsearchClient(settings));
 builder.Services.AddHealthChecks()
     .AddCheck<ElasticsearchHealthCheck>("elasticsearch", tags: ["ready"]);
 builder.Services.AddSingleton<ISearchIndexer, ElasticSearchIndexer>();
+builder.Services.AddSingleton<IAuthorDirectory, ElasticAuthorDirectory>();
 
 builder.Services.AddScoped<ICurrentUser, CurrentUserAccessor>();
 builder.Services.AddDijitalAtolyeJwtAuth(builder.Configuration);

@@ -1,4 +1,6 @@
 using DijitalAtolye.BuildingBlocks.Authentication;
+using DijitalAtolye.BuildingBlocks.EventBus.Contracts.User;
+using DijitalAtolye.BuildingBlocks.Outbox;
 using DijitalAtolye.User.API.Domain;
 using DijitalAtolye.User.API.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -66,6 +68,7 @@ public static class UserEndpoints
             [FromBody] UpdateProfileRequest body,
             ICurrentUser current,
             UserDbContext db,
+            IOutboxWriter outbox,
             CancellationToken ct) =>
         {
             if (current.UserId is null)
@@ -85,6 +88,11 @@ public static class UserEndpoints
             profile.SchoolName = body.SchoolName;
             profile.City = body.City;
             profile.UpdatedAtUtc = DateTime.UtcNow;
+            // Yayımlanmış içeriklerdeki yazar adı (Search) güncel kalsın; profil ile aynı işlemde outbox'a yazılır.
+            if (!string.IsNullOrWhiteSpace(profile.DisplayName))
+            {
+                await outbox.WriteAsync(new UserProfileUpdatedV1 { UserId = profile.UserId, DisplayName = profile.DisplayName }, ct: ct);
+            }
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });

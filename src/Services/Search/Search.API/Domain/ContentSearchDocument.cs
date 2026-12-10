@@ -13,6 +13,8 @@ public sealed class ContentSearchDocument
     public IReadOnlyCollection<int> GradeLevels { get; set; } = [];
     public IReadOnlyCollection<string> OutcomeCodes { get; set; } = [];
     public IReadOnlyCollection<string> Tags { get; set; } = [];
+    /// <summary>Yazarın kullanıcı kimliği, tiresiz ("N") biçimde — yazar adı güncellemelerinde belgeleri bulmak için.</summary>
+    public string? AuthorUserId { get; set; }
     public string? AuthorName { get; set; }
     public DateTime PublishedAt { get; set; }
     public int Views { get; set; }

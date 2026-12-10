@@ -117,23 +117,7 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
                         content.Slug ??= GenerateSlug(content.Title);
                         await PublishCopyAsync(content, context.CancellationToken);
                         content.TransitionTo(ContentState.Published);
-                        await _outbox.WriteAsync(new ContentPublishedV1
-                        {
-                            ContentId = content.Id,
-                            VersionId = content.CurrentVersionId!.Value,
-                            AuthorUserId = content.AuthorUserId,
-                            Slug = content.Slug,
-                            Title = content.Title,
-                            Description = content.Description,
-                            PlayUrl = $"/play/{content.Slug}",
-                            Type = content.Type.ToString(),
-                            OutcomeCodes = content.OutcomeCodes.AsReadOnly(),
-                            Tags = content.Tags.AsReadOnly(),
-                            GradeLevels = content.GradeLevels.AsReadOnly(),
-                            Subjects = content.Subjects.AsReadOnly(),
-                            PublishedAt = content.PublishedAtUtc!.Value,
-                            HasCover = content.HasCover,
-                        }, ct: context.CancellationToken);
+                        await _outbox.WriteAsync(ContentPublishedEventFactory.Create(content), ct: context.CancellationToken);
                         DijitalAtolye.BuildingBlocks.WebHostExtensions.DomainMetrics.ContentPublished.Add(1);
                     }
                 }

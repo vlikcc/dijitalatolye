@@ -26,4 +26,9 @@ public sealed record ContentPublishedV1 : IntegrationEvent
     /// <c>GET /contents/{ContentId}/cover</c> üzerinden servis edilir. Eski mesajlarda yoktur → false.
     /// </summary>
     public bool HasCover { get; init; }
+    /// <summary>
+    /// Yeni bir yayın değil, mevcut yayının tekrar gönderimi (arama dizinini yeniden doldurma).
+    /// Bildirim ve analitik gibi yan etkili tüketiciler tekrarları atlar. Eski mesajlarda yoktur → false.
+    /// </summary>
+    public bool IsReplay { get; init; }
 }

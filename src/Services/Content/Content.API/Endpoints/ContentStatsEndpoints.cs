@@ -1,4 +1,5 @@
 using DijitalAtolye.BuildingBlocks.Authentication;
+using DijitalAtolye.BuildingBlocks.Outbox;
 using DijitalAtolye.Content.API.Domain;
 using DijitalAtolye.Content.API.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,21 @@ public static class ContentStatsEndpoints
                     contents = t.count,
                 }),
             });
+        }).RequireAuthorization(Policies.AdminOnly).WithTags("Admin");
+
+        // Arama dizinini yeniden doldurma: yayındaki tüm içerikler için ContentPublishedV1 (IsReplay) yayınlanır.
+        // Search belgeleri yazar kimliği/adı ve kapak bilgisiyle yeniden yazılır; bildirim ve analitik tekrarları atlar.
+        app.MapPost("/contents/admin/reindex-search", async (ContentDbContext db, IOutboxWriter outbox, CancellationToken ct) =>
+        {
+            var published = await db.Contents.AsNoTracking()
+                .Where(c => c.State == ContentState.Published && c.Slug != null && c.CurrentVersionId != null)
+                .ToListAsync(ct);
+            foreach (var c in published)
+            {
+                await outbox.WriteAsync(ContentPublishedEventFactory.Create(c, isReplay: true), ct: ct);
+            }
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { republished = published.Count });
         }).RequireAuthorization(Policies.AdminOnly).WithTags("Admin");
 
         return app;

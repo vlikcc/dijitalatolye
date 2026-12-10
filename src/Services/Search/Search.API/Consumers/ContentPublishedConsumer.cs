@@ -8,10 +8,15 @@ namespace DijitalAtolye.Search.API.Consumers;
 public sealed class ContentPublishedSearchConsumer : IConsumer<ContentPublishedV1>
 {
     private readonly ISearchIndexer _indexer;
+    private readonly IAuthorDirectory _authors;
 
-    public ContentPublishedSearchConsumer(ISearchIndexer indexer) => _indexer = indexer;
+    public ContentPublishedSearchConsumer(ISearchIndexer indexer, IAuthorDirectory authors)
+    {
+        _indexer = indexer;
+        _authors = authors;
+    }
 
-    public Task Consume(ConsumeContext<ContentPublishedV1> ctx)
+    public async Task Consume(ConsumeContext<ContentPublishedV1> ctx)
     {
         var m = ctx.Message;
         var doc = new ContentSearchDocument
@@ -29,7 +34,9 @@ public sealed class ContentPublishedSearchConsumer : IConsumer<ContentPublishedV
             PublishedAt = m.PublishedAt,
             Popularity = 1.0,
             HasCover = m.HasCover,
+            AuthorUserId = m.AuthorUserId.ToString("N"),
+            AuthorName = await _authors.GetNameAsync(m.AuthorUserId, ctx.CancellationToken),
         };
-        return _indexer.IndexAsync(doc, ctx.CancellationToken);
+        await _indexer.IndexAsync(doc, ctx.CancellationToken);
     }
 }
