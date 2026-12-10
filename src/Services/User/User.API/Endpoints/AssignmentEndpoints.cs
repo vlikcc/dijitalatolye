@@ -26,8 +26,10 @@ public static class AssignmentEndpoints
             IPublishEndpoint publish,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
-            if (body.ContentId == Guid.Empty) return Results.BadRequest("ContentId required");
+            if (current.UserId is null)
+                return Results.Unauthorized();
+            if (body.ContentId == Guid.Empty)
+                return Results.BadRequest("ContentId required");
 
             var assignment = new Assignment
             {
@@ -50,7 +52,8 @@ public static class AssignmentEndpoints
             {
                 var cls = await db.Classes.Include(c => c.Members)
                     .FirstOrDefaultAsync(c => c.Id == classId && c.TeacherUserId == current.UserId, ct);
-                if (cls is null) return Results.BadRequest("Sınıf bulunamadı.");
+                if (cls is null)
+                    return Results.BadRequest("Sınıf bulunamadı.");
                 foreach (var m in cls.Members)
                 {
                     if (subset is null || subset.Contains(m.StudentUserId))
@@ -63,7 +66,8 @@ public static class AssignmentEndpoints
                     .Where(p => subset.Contains(p.UserId))
                     .Select(p => new { p.UserId, p.Email })
                     .ToListAsync(ct);
-                foreach (var p in profiles) targets[p.UserId] = p.Email;
+                foreach (var p in profiles)
+                    targets[p.UserId] = p.Email;
             }
 
             foreach (var (uid, email) in targets)
@@ -99,14 +103,23 @@ public static class AssignmentEndpoints
 
         group.MapGet("/mine", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var rows = await db.Assignments.AsNoTracking()
                 .Where(a => a.TeacherUserId == current.UserId)
                 .OrderByDescending(a => a.CreatedAtUtc)
                 .Select(a => new
                 {
-                    a.Id, a.ContentId, a.ContentTitle, a.ContentSlug, a.Title, a.Instructions,
-                    a.DueAtUtc, a.JoinCode, status = a.Status.ToString(), a.CreatedAtUtc,
+                    a.Id,
+                    a.ContentId,
+                    a.ContentTitle,
+                    a.ContentSlug,
+                    a.Title,
+                    a.Instructions,
+                    a.DueAtUtc,
+                    a.JoinCode,
+                    status = a.Status.ToString(),
+                    a.CreatedAtUtc,
                     memberCount = a.Members.Count,
                     completedCount = a.Members.Count(m => m.CompletedAtUtc != null),
                 })
@@ -116,11 +129,13 @@ public static class AssignmentEndpoints
 
         group.MapGet("/{id:guid}", async (Guid id, ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var assignment = await db.Assignments.AsNoTracking()
                 .Include(a => a.Members)
                 .FirstOrDefaultAsync(a => a.Id == id && a.TeacherUserId == current.UserId, ct);
-            if (assignment is null) return Results.NotFound();
+            if (assignment is null)
+                return Results.NotFound();
             return Results.Ok(ToDetail(assignment, assignment.Members));
         });
 
@@ -131,12 +146,17 @@ public static class AssignmentEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var assignment = await db.Assignments.FirstOrDefaultAsync(a => a.Id == id && a.TeacherUserId == current.UserId, ct);
-            if (assignment is null) return Results.NotFound();
-            if (body.Title is not null) assignment.Title = body.Title.Trim();
-            if (body.Instructions is not null) assignment.Instructions = body.Instructions.Trim();
-            if (body.DueAtUtc is not null) assignment.DueAtUtc = body.DueAtUtc;
+            if (assignment is null)
+                return Results.NotFound();
+            if (body.Title is not null)
+                assignment.Title = body.Title.Trim();
+            if (body.Instructions is not null)
+                assignment.Instructions = body.Instructions.Trim();
+            if (body.DueAtUtc is not null)
+                assignment.DueAtUtc = body.DueAtUtc;
             if (body.Status is not null && Enum.TryParse<AssignmentStatus>(body.Status, ignoreCase: true, out var st))
                 assignment.Status = st;
             assignment.UpdatedAtUtc = DateTime.UtcNow;
@@ -146,9 +166,11 @@ public static class AssignmentEndpoints
 
         group.MapDelete("/{id:guid}", async (Guid id, ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var assignment = await db.Assignments.FirstOrDefaultAsync(a => a.Id == id && a.TeacherUserId == current.UserId, ct);
-            if (assignment is null) return Results.NotFound();
+            if (assignment is null)
+                return Results.NotFound();
             db.Assignments.Remove(assignment);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
@@ -162,9 +184,11 @@ public static class AssignmentEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var code = body.JoinCode?.Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(code)) return Results.BadRequest("JoinCode required");
+            if (string.IsNullOrWhiteSpace(code))
+                return Results.BadRequest("JoinCode required");
 
             var assignment = await db.Assignments
                 .Include(a => a.Members)
@@ -188,7 +212,8 @@ public static class AssignmentEndpoints
 
         group.MapGet("/me", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var assignments = await db.Assignments.AsNoTracking()
                 .Include(a => a.Members.Where(m => m.StudentUserId == current.UserId))
                 .Where(a => a.Members.Any(m => m.StudentUserId == current.UserId))
@@ -222,11 +247,22 @@ public static class AssignmentEndpoints
 
     private static object ToDetail(Assignment a, IEnumerable<AssignmentMember> members) => new
     {
-        a.Id, a.ContentId, a.ContentTitle, a.ContentSlug, a.Title, a.Instructions,
-        a.DueAtUtc, a.JoinCode, status = a.Status.ToString(), a.CreatedAtUtc,
+        a.Id,
+        a.ContentId,
+        a.ContentTitle,
+        a.ContentSlug,
+        a.Title,
+        a.Instructions,
+        a.DueAtUtc,
+        a.JoinCode,
+        status = a.Status.ToString(),
+        a.CreatedAtUtc,
         members = members.Select(m => new
         {
-            m.StudentEmail, m.JoinedAtUtc, m.CompletedAtUtc, m.BestScore,
+            m.StudentEmail,
+            m.JoinedAtUtc,
+            m.CompletedAtUtc,
+            m.BestScore,
             completed = m.CompletedAtUtc != null,
         }).ToList(),
     };
@@ -236,8 +272,14 @@ public static class AssignmentEndpoints
         var me = a.Members.FirstOrDefault(m => m.StudentUserId == studentUserId);
         return new
         {
-            a.Id, a.ContentId, a.ContentTitle, a.ContentSlug, a.Title, a.Instructions,
-            a.DueAtUtc, status = a.Status.ToString(),
+            a.Id,
+            a.ContentId,
+            a.ContentTitle,
+            a.ContentSlug,
+            a.Title,
+            a.Instructions,
+            a.DueAtUtc,
+            status = a.Status.ToString(),
             completed = me?.CompletedAtUtc != null,
             completedAtUtc = me?.CompletedAtUtc,
             bestScore = me?.BestScore,

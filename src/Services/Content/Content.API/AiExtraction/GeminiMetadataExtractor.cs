@@ -153,8 +153,10 @@ public sealed class GeminiMetadataExtractor : LlmMetadataExtractorBase
         var sb = new StringBuilder();
         foreach (var part in parts.EnumerateArray())
         {
-            if (part.TryGetProperty("thought", out var thought) && thought.ValueKind == JsonValueKind.True) continue;
-            if (part.TryGetProperty("text", out var t)) sb.Append(t.GetString());
+            if (part.TryGetProperty("thought", out var thought) && thought.ValueKind == JsonValueKind.True)
+                continue;
+            if (part.TryGetProperty("text", out var t))
+                sb.Append(t.GetString());
         }
         return (sb.Length == 0 ? null : sb.ToString(), finish);
     }

@@ -121,11 +121,13 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
                 break;
 
             case EditorDecision.Rejected:
-                if (content.State == ContentState.EditorReviewing) content.TransitionTo(ContentState.Rejected);
+                if (content.State == ContentState.EditorReviewing)
+                    content.TransitionTo(ContentState.Rejected);
                 break;
 
             case EditorDecision.RevisionRequested:
-                if (content.State == ContentState.EditorReviewing) content.TransitionTo(ContentState.RevisionRequested);
+                if (content.State == ContentState.EditorReviewing)
+                    content.TransitionTo(ContentState.RevisionRequested);
                 break;
         }
 
@@ -140,8 +142,10 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
         var sb = new System.Text.StringBuilder(lower.Length + 8);
         foreach (var c in lower)
         {
-            if (char.IsLetterOrDigit(c)) sb.Append(c);
-            else if (sb.Length == 0 || sb[^1] != '-') sb.Append('-');
+            if (char.IsLetterOrDigit(c))
+                sb.Append(c);
+            else if (sb.Length == 0 || sb[^1] != '-')
+                sb.Append('-');
         }
         return sb.ToString().Trim('-') + "-" + Convert.ToHexString(Guid.NewGuid().ToByteArray()[..3]).ToLowerInvariant();
     }

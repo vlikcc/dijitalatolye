@@ -37,7 +37,8 @@ public static class UserEndpoints
             CancellationToken ct) =>
         {
             var term = (q ?? string.Empty).Trim();
-            if (term.Length < 2) return Results.Ok(Array.Empty<object>());
+            if (term.Length < 2)
+                return Results.Ok(Array.Empty<object>());
             var like = $"%{term}%";
             var students = await db.Profiles.AsNoTracking()
                 .Where(p => p.PrimaryRole == "Student"
@@ -58,7 +59,8 @@ public static class UserEndpoints
             var guids = (ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(s => Guid.TryParse(s, out var g) ? g : (Guid?)null)
                 .Where(g => g is not null).Select(g => g!.Value).Distinct().Take(50).ToList();
-            if (guids.Count == 0) return Results.Ok(Array.Empty<object>());
+            if (guids.Count == 0)
+                return Results.Ok(Array.Empty<object>());
             var rows = await db.Profiles.AsNoTracking()
                 .Where(p => guids.Contains(p.UserId))
                 .Select(p => new { userId = p.UserId, displayName = p.DisplayName })

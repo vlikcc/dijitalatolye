@@ -59,7 +59,8 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Databas
                 var subjectRows = JsonSerializer.Deserialize<List<MebSubjectRow>>(
                     await File.ReadAllTextAsync(subjectsFile), new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
                 var addedSubjects = await importer.EnsureSubjectsAsync(subjectRows, CancellationToken.None);
-                if (addedSubjects > 0) logger.LogInformation("MEB import: {Added} ders eklendi.", addedSubjects);
+                if (addedSubjects > 0)
+                    logger.LogInformation("MEB import: {Added} ders eklendi.", addedSubjects);
             }
 
             var json = await File.ReadAllTextAsync(seedFile);

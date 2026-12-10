@@ -25,7 +25,8 @@ public static class ContentEndpoints
             ContentDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = new Domain.Content
             {
                 AuthorUserId = current.UserId.Value,
@@ -59,11 +60,14 @@ public static class ContentEndpoints
             BundleValidator validator,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = await db.Contents.Include(c => c.Versions)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.AuthorUserId != current.UserId) return Results.Forbid();
+            if (content is null)
+                return Results.NotFound();
+            if (content.AuthorUserId != current.UserId)
+                return Results.Forbid();
 
             BundleValidationResult validation;
             try
@@ -112,12 +116,16 @@ public static class ContentEndpoints
             IOutboxWriter outbox,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = await db.Contents.Include(c => c.Versions)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.AuthorUserId != current.UserId) return Results.Forbid();
-            if (content.CurrentVersionId is null) return Results.BadRequest("Önce en az bir versiyon yüklenmeli.");
+            if (content is null)
+                return Results.NotFound();
+            if (content.AuthorUserId != current.UserId)
+                return Results.Forbid();
+            if (content.CurrentVersionId is null)
+                return Results.BadRequest("Önce en az bir versiyon yüklenmeli.");
             if (content.Type == ContentType.DigitalContent && content.OutcomeCodes.Count == 0)
                 return Results.BadRequest(new { error = "Dijital içerik için en az bir kazanım seçilmelidir." });
             if (!content.CanTransitionTo(ContentState.GuardScanning) && !content.CanTransitionTo(ContentState.Submitted))
@@ -148,7 +156,8 @@ public static class ContentEndpoints
             ContentDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var query = db.Contents.AsNoTracking()
                 .Where(c => c.AuthorUserId == current.UserId);
             if (TryParseContentType(type, out var typeFilter))
@@ -195,7 +204,8 @@ public static class ContentEndpoints
             var items = await query
                 .OrderByDescending(c => c.CreatedAtUtc)
                 .Take(pageSize ?? 50)
-                .Select(c => new {
+                .Select(c => new
+                {
                     c.Id,
                     c.Title,
                     Type = c.Type.ToString(),
@@ -204,7 +214,7 @@ public static class ContentEndpoints
                     c.CreatedAtUtc
                 })
                 .ToListAsync(ct);
-                
+
             return Results.Ok(new { items });
         });
 
@@ -214,10 +224,13 @@ public static class ContentEndpoints
             ContentDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = await db.Contents.FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.AuthorUserId != current.UserId) return Results.Forbid();
+            if (content is null)
+                return Results.NotFound();
+            if (content.AuthorUserId != current.UserId)
+                return Results.Forbid();
             if (!content.CanTransitionTo(ContentState.Draft))
                 return Results.Conflict($"Mevcut durumdan revize edilemez: {content.State}");
 
@@ -234,25 +247,35 @@ public static class ContentEndpoints
             ContentDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = await db.Contents.FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.AuthorUserId != current.UserId) return Results.Forbid();
+            if (content is null)
+                return Results.NotFound();
+            if (content.AuthorUserId != current.UserId)
+                return Results.Forbid();
             if (content.State is not (ContentState.Draft or ContentState.RevisionRequested))
                 return Results.Conflict("Sadece Draft veya RevisionRequested durumda metadata güncellenebilir.");
 
             content.Title = body.Title ?? content.Title;
-            if (body.Type is not null) content.Type = body.Type.Value;
+            if (body.Type is not null)
+                content.Type = body.Type.Value;
             content.Description = body.Description ?? content.Description;
-            if (body.Subjects is not null) content.Subjects = NormalizeSubjects(body.Subjects);
-            if (body.GradeLevels is not null) content.GradeLevels = NormalizeGradeLevels(body.GradeLevels);
-            if (body.OutcomeCodes is not null) content.OutcomeCodes = body.OutcomeCodes.ToList();
-            if (body.Tags is not null) content.Tags = body.Tags.ToList();
+            if (body.Subjects is not null)
+                content.Subjects = NormalizeSubjects(body.Subjects);
+            if (body.GradeLevels is not null)
+                content.GradeLevels = NormalizeGradeLevels(body.GradeLevels);
+            if (body.OutcomeCodes is not null)
+                content.OutcomeCodes = body.OutcomeCodes.ToList();
+            if (body.Tags is not null)
+                content.Tags = body.Tags.ToList();
             content.TargetAge = body.TargetAge ?? content.TargetAge;
             content.DurationMinutes = body.DurationMinutes ?? content.DurationMinutes;
             content.Difficulty = NormalizeDifficulty(body.Difficulty) ?? content.Difficulty;
-            if (body.CoverImageBucket is not null) content.CoverImageBucket = body.CoverImageBucket;
-            if (body.CoverImageKey is not null) content.CoverImageKey = body.CoverImageKey;
+            if (body.CoverImageBucket is not null)
+                content.CoverImageBucket = body.CoverImageBucket;
+            if (body.CoverImageKey is not null)
+                content.CoverImageKey = body.CoverImageKey;
             if (body.AiSuggestion is not null)
             {
                 content.AiSuggestionJson = System.Text.Json.JsonSerializer.Serialize(body.AiSuggestion);
@@ -272,14 +295,19 @@ public static class ContentEndpoints
             CancellationToken ct) =>
         {
             var content = await db.Contents.FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
+            if (content is null)
+                return Results.NotFound();
             if (content.State is not (ContentState.AIReviewing or ContentState.AIReviewed or ContentState.EditorReviewing))
                 return Results.Conflict("Sadece AI/editör inceleme durumlarında düzenlenebilir.");
 
-            if (body.OutcomeCodes is not null) content.OutcomeCodes = body.OutcomeCodes.ToList();
-            if (body.Tags is not null) content.Tags = body.Tags.ToList();
-            if (body.Subjects is not null) content.Subjects = NormalizeSubjects(body.Subjects);
-            if (body.GradeLevels is not null) content.GradeLevels = NormalizeGradeLevels(body.GradeLevels);
+            if (body.OutcomeCodes is not null)
+                content.OutcomeCodes = body.OutcomeCodes.ToList();
+            if (body.Tags is not null)
+                content.Tags = body.Tags.ToList();
+            if (body.Subjects is not null)
+                content.Subjects = NormalizeSubjects(body.Subjects);
+            if (body.GradeLevels is not null)
+                content.GradeLevels = NormalizeGradeLevels(body.GradeLevels);
             content.Difficulty = NormalizeDifficulty(body.Difficulty) ?? content.Difficulty;
             content.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -292,8 +320,10 @@ public static class ContentEndpoints
             var content = await db.Contents.AsNoTracking()
                 .Include(c => c.Versions)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (!CanReadContent(content, current)) return Results.Forbid();
+            if (content is null)
+                return Results.NotFound();
+            if (!CanReadContent(content, current))
+                return Results.Forbid();
             return Results.Json(content);
         });
 
@@ -309,10 +339,13 @@ public static class ContentEndpoints
         {
             var content = await db.Contents.Include(c => c.Versions)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.CurrentVersionId is null) return Results.NotFound();
+            if (content is null)
+                return Results.NotFound();
+            if (content.CurrentVersionId is null)
+                return Results.NotFound();
             var version = content.Versions.FirstOrDefault(v => v.Id == content.CurrentVersionId);
-            if (version is null) return Results.NotFound();
+            if (version is null)
+                return Results.NotFound();
 
             var publicBase = string.IsNullOrWhiteSpace(minioOpts.PublicEndpoint)
                 ? $"http://{minioOpts.Endpoint}"
@@ -338,10 +371,13 @@ public static class ContentEndpoints
             IMinioClient minio,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = await db.Contents.Include(c => c.Versions).FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.AuthorUserId != current.UserId) return Results.Forbid();
+            if (content is null)
+                return Results.NotFound();
+            if (content.AuthorUserId != current.UserId)
+                return Results.Forbid();
             if (content.State is not (ContentState.Draft or ContentState.RevisionRequested
                 or ContentState.AutoRejected or ContentState.Rejected))
                 return Results.Conflict(new { error = $"Bu durumda silinemez: {content.State}. Yalnızca yayınlanmamış taslak/red içerikler silinebilir." });
@@ -373,9 +409,11 @@ public static class ContentEndpoints
             IMinioClient minio,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var upload = await TryUploadBundleAsync(file, current.UserId.Value, minio, ct);
-            if (upload.Error is not null) return upload.Error;
+            if (upload.Error is not null)
+                return upload.Error;
 
             var draftTitle = string.IsNullOrWhiteSpace(upload.Validation!.ManifestTitle)
                 ? Path.GetFileNameWithoutExtension(file.FileName)
@@ -435,12 +473,15 @@ public static class ContentEndpoints
             ContentDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = await db.Contents.AsNoTracking()
                 .Include(c => c.Versions)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.AuthorUserId != current.UserId) return Results.Forbid();
+            if (content is null)
+                return Results.NotFound();
+            if (content.AuthorUserId != current.UserId)
+                return Results.Forbid();
 
             var version = content.Versions.FirstOrDefault(v => v.Id == content.CurrentVersionId);
             var guardStatus = version?.GuardScanStatus;
@@ -467,12 +508,16 @@ public static class ContentEndpoints
             CancellationToken ct) =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var content = await db.Contents.Include(c => c.Versions)
                 .FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
-            if (content.AuthorUserId != current.UserId) return Results.Forbid();
-            if (content.CurrentVersionId is null) return Results.BadRequest(new { error = "Versiyon bulunamadı." });
+            if (content is null)
+                return Results.NotFound();
+            if (content.AuthorUserId != current.UserId)
+                return Results.Forbid();
+            if (content.CurrentVersionId is null)
+                return Results.BadRequest(new { error = "Versiyon bulunamadı." });
 
             var version = content.Versions.First(v => v.Id == content.CurrentVersionId);
             if (!GuardScanStatuses.IsCleanForAiModeration(version.GuardScanStatus))
@@ -557,7 +602,8 @@ public static class ContentEndpoints
             CancellationToken ct) =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             if (file is null || file.Length == 0)
             {
                 metrics.RecordClientError(sw.Elapsed.TotalMilliseconds, "empty_file");
@@ -795,18 +841,25 @@ public static class ContentEndpoints
     private static string SanitizeFileName(string name)
     {
         var trimmed = Path.GetFileName(name).Trim();
-        if (string.IsNullOrEmpty(trimmed)) return "bundle";
+        if (string.IsNullOrEmpty(trimmed))
+            return "bundle";
         var sb = new System.Text.StringBuilder(trimmed.Length);
         foreach (var c in trimmed)
         {
             sb.Append(c switch
             {
-                'ç' => 'c', 'Ç' => 'C',
-                'ğ' => 'g', 'Ğ' => 'G',
-                'ı' => 'i', 'İ' => 'I',
-                'ö' => 'o', 'Ö' => 'O',
-                'ş' => 's', 'Ş' => 'S',
-                'ü' => 'u', 'Ü' => 'U',
+                'ç' => 'c',
+                'Ç' => 'C',
+                'ğ' => 'g',
+                'Ğ' => 'G',
+                'ı' => 'i',
+                'İ' => 'I',
+                'ö' => 'o',
+                'Ö' => 'O',
+                'ş' => 's',
+                'Ş' => 'S',
+                'ü' => 'u',
+                'Ü' => 'U',
                 _ when char.IsLetterOrDigit(c) || c is '.' or '-' or '_' => c,
                 _ => '_',
             });
@@ -850,7 +903,8 @@ public static class ContentEndpoints
 
     private static string? NormalizeDifficulty(string? value)
     {
-        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
         return value.Trim().ToLowerInvariant() switch
         {
             "easy" or "kolay" => "Easy",

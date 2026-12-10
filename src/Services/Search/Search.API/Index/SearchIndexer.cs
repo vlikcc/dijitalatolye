@@ -34,7 +34,8 @@ public sealed class ElasticSearchIndexer : ISearchIndexer
     public async Task EnsureIndexAsync(CancellationToken ct = default)
     {
         var exists = await _client.Indices.ExistsAsync(IndexName, ct);
-        if (exists.Exists) return;
+        if (exists.Exists)
+            return;
 
         await CreateIndexAsync(ct);
     }
@@ -42,7 +43,8 @@ public sealed class ElasticSearchIndexer : ISearchIndexer
     public async Task IndexAsync(ContentSearchDocument doc, CancellationToken ct = default)
     {
         var resp = await _client.IndexAsync(doc, idx => idx.Index(IndexName).Id(doc.Id.ToString()), ct);
-        if (!resp.IsValidResponse) _logger.LogWarning("Index doc failed: {Err}", resp.DebugInformation);
+        if (!resp.IsValidResponse)
+            _logger.LogWarning("Index doc failed: {Err}", resp.DebugInformation);
     }
 
     public async Task RemoveAsync(Guid contentId, CancellationToken ct = default) =>
@@ -62,15 +64,19 @@ public sealed class ElasticSearchIndexer : ISearchIndexer
         }
 
         var docs = resp.Documents.Where(d => d.AuthorName != displayName).ToList();
-        if (docs.Count == 0) return 0;
-        foreach (var d in docs) d.AuthorName = displayName;
+        if (docs.Count == 0)
+            return 0;
+        foreach (var d in docs)
+            d.AuthorName = displayName;
 
         var bulk = await _client.BulkAsync(b =>
         {
             b.Index(IndexName);
-            foreach (var d in docs) b.Index(d, i => i.Id(d.Id.ToString()));
+            foreach (var d in docs)
+                b.Index(d, i => i.Id(d.Id.ToString()));
         }, ct);
-        if (!bulk.IsValidResponse) _logger.LogWarning("Author name bulk update failed: {Err}", bulk.DebugInformation);
+        if (!bulk.IsValidResponse)
+            _logger.LogWarning("Author name bulk update failed: {Err}", bulk.DebugInformation);
         return docs.Count;
     }
 
@@ -107,7 +113,8 @@ public sealed class ElasticSearchIndexer : ISearchIndexer
     private async Task<List<ContentSearchDocument>> FetchAllDocumentsAsync(CancellationToken ct)
     {
         var exists = await _client.Indices.ExistsAsync(IndexName, ct);
-        if (!exists.Exists) return [];
+        if (!exists.Exists)
+            return [];
 
         const int pageSize = 500;
         var docs = new List<ContentSearchDocument>();

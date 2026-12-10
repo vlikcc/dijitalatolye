@@ -32,13 +32,15 @@ public static class PublicationEndpoints
             ILoggerFactory loggers,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var reason = string.IsNullOrWhiteSpace(body?.Reason) ? null : body!.Reason!.Trim();
             if (reason is { Length: > ReasonMaxLength })
                 return Results.BadRequest(new { error = $"Gerekçe en fazla {ReasonMaxLength} karakter olabilir." });
 
             var content = await db.Contents.FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
+            if (content is null)
+                return Results.NotFound();
             if (!content.CanTransitionTo(ContentState.Unpublished))
                 return Results.Conflict(new { error = $"Yalnızca yayındaki içerik yayından kaldırılabilir (mevcut durum: {content.State})." });
 
@@ -73,7 +75,8 @@ public static class PublicationEndpoints
             CancellationToken ct) =>
         {
             var content = await db.Contents.Include(c => c.Versions).FirstOrDefaultAsync(c => c.Id == id, ct);
-            if (content is null) return Results.NotFound();
+            if (content is null)
+                return Results.NotFound();
             if (content.State != ContentState.Unpublished || !content.CanTransitionTo(ContentState.Published))
                 return Results.Conflict(new { error = $"Yalnızca yayından kaldırılmış içerik yeniden yayına alınabilir (mevcut durum: {content.State})." });
             if (content.CurrentVersionId is null || string.IsNullOrWhiteSpace(content.Slug))

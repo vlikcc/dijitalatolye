@@ -38,7 +38,8 @@ public sealed class ContentCompletedConsumer : IConsumer<ContentCompletedV1>
                 (m, a) => new { Member = m, Assignment = a })
             .ToListAsync(ct);
 
-        if (members.Count == 0) return;
+        if (members.Count == 0)
+            return;
 
         foreach (var row in members)
         {

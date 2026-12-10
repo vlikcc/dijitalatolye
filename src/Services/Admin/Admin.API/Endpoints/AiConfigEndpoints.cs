@@ -26,14 +26,22 @@ public static class AiConfigEndpoints
                 config = new AiModerationConfig { Id = 1 };
                 db.AiConfigs.Add(config);
             }
-            if (body.PrimaryProvider is not null) config.PrimaryProvider = body.PrimaryProvider;
-            if (body.FallbackProvider is not null) config.FallbackProvider = body.FallbackProvider;
-            if (body.Model is not null) config.Model = body.Model;
-            if (body.MaxTokens is not null) config.MaxTokens = body.MaxTokens.Value;
-            if (body.PromptVersion is not null) config.PromptVersion = body.PromptVersion;
-            if (body.StaticAnalysisEnabled is not null) config.StaticAnalysisEnabled = body.StaticAnalysisEnabled.Value;
-            if (body.LlmEnabled is not null) config.LlmEnabled = body.LlmEnabled.Value;
-            if (body.DailyCostLimitUsd is not null) config.DailyCostLimitUsd = body.DailyCostLimitUsd.Value;
+            if (body.PrimaryProvider is not null)
+                config.PrimaryProvider = body.PrimaryProvider;
+            if (body.FallbackProvider is not null)
+                config.FallbackProvider = body.FallbackProvider;
+            if (body.Model is not null)
+                config.Model = body.Model;
+            if (body.MaxTokens is not null)
+                config.MaxTokens = body.MaxTokens.Value;
+            if (body.PromptVersion is not null)
+                config.PromptVersion = body.PromptVersion;
+            if (body.StaticAnalysisEnabled is not null)
+                config.StaticAnalysisEnabled = body.StaticAnalysisEnabled.Value;
+            if (body.LlmEnabled is not null)
+                config.LlmEnabled = body.LlmEnabled.Value;
+            if (body.DailyCostLimitUsd is not null)
+                config.DailyCostLimitUsd = body.DailyCostLimitUsd.Value;
             config.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             return Results.Ok(config);

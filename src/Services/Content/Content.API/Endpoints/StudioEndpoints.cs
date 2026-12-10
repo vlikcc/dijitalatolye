@@ -43,7 +43,8 @@ public static class StudioEndpoints
             IOptions<StudioOptions> options,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var opts = options.Value;
             var available = await GetAvailableModelsAsync(client, cache, opts, ct);
             var credential = await db.AiCredentials.AsNoTracking()
@@ -69,7 +70,8 @@ public static class StudioEndpoints
 
         studio.MapGet("/credential", async (ICurrentUser current, ContentDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var credential = await db.AiCredentials.AsNoTracking()
                 .FirstOrDefaultAsync(c => c.UserId == current.UserId, ct);
             return Results.Ok(new StudioCredentialResponse(credential is not null, credential?.KeyLast4, credential?.UpdatedAtUtc));
@@ -84,7 +86,8 @@ public static class StudioEndpoints
             ILoggerFactory loggerFactory,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var apiKey = body.ApiKey?.Trim() ?? string.Empty;
             if (apiKey.Length is < 8 or > 512 || apiKey.Any(char.IsWhiteSpace))
                 return Results.BadRequest(new { error = "Geçerli bir EVREN API anahtarı girin." });
@@ -132,7 +135,8 @@ public static class StudioEndpoints
 
         studio.MapDelete("/credential", async (ICurrentUser current, ContentDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             await db.AiCredentials.Where(c => c.UserId == current.UserId).ExecuteDeleteAsync(ct);
             return Results.NoContent();
         });
@@ -144,7 +148,8 @@ public static class StudioEndpoints
             IConfiguration config,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var rows = await db.StudioSessions.AsNoTracking()
                 .Where(s => s.OwnerUserId == current.UserId)
                 .OrderByDescending(s => s.UpdatedAtUtc)
@@ -177,7 +182,8 @@ public static class StudioEndpoints
             IConfiguration config,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var opts = options.Value;
             var title = body.Title?.Trim() ?? string.Empty;
             var idea = body.Idea?.Trim() ?? string.Empty;
@@ -196,7 +202,8 @@ public static class StudioEndpoints
                 .ToList();
 
             var blocked = await CheckGenerationAllowedAsync(db, opts, current.UserId.Value, body.KeySource, ct);
-            if (blocked is not null) return blocked;
+            if (blocked is not null)
+                return blocked;
 
             var session = new GameStudioSession
             {
@@ -234,7 +241,8 @@ public static class StudioEndpoints
             IConfiguration config,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var session = await LoadOwnedSessionAsync(db, id, current.UserId.Value, tracking: false, ct);
             return session is null ? Results.NotFound() : Results.Ok(ToDetail(session, PreviewBase(minioOpts, config)));
         });
@@ -250,10 +258,12 @@ public static class StudioEndpoints
             IConfiguration config,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var opts = options.Value;
             var session = await LoadOwnedSessionAsync(db, id, current.UserId.Value, tracking: true, ct);
-            if (session is null) return Results.NotFound();
+            if (session is null)
+                return Results.NotFound();
             if (session.ContentId is not null)
                 return Results.Conflict(new { error = "Bu oyun yayına gönderildi; değişiklik için yeni bir stüdyo oturumu açın." });
             if (session.Turns.Any(t => t.Status is StudioTurnStatus.Queued or StudioTurnStatus.Running))
@@ -268,7 +278,8 @@ public static class StudioEndpoints
             var keySource = body.KeySource ?? session.KeySource;
 
             var blocked = await CheckGenerationAllowedAsync(db, opts, current.UserId.Value, keySource, ct);
-            if (blocked is not null) return blocked;
+            if (blocked is not null)
+                return blocked;
 
             var turn = new GameStudioTurn
             {
@@ -305,7 +316,8 @@ public static class StudioEndpoints
             IConfiguration config,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var turn = await db.StudioTurns.AsNoTracking()
                 .FirstOrDefaultAsync(t => t.Id == turnId && t.SessionId == id && t.OwnerUserId == current.UserId, ct);
             return turn is null ? Results.NotFound() : Results.Ok(ToTurnDto(turn, PreviewBase(minioOpts, config)));
@@ -318,13 +330,16 @@ public static class StudioEndpoints
             ContentDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var session = await LoadOwnedSessionAsync(db, id, current.UserId.Value, tracking: true, ct);
-            if (session is null) return Results.NotFound();
+            if (session is null)
+                return Results.NotFound();
             if (session.ContentId is not null)
                 return Results.Conflict(new { error = "Gönderilmiş oturumda sürüm değiştirilemez." });
             var turn = session.Turns.FirstOrDefault(t => t.Id == turnId);
-            if (turn is null) return Results.NotFound();
+            if (turn is null)
+                return Results.NotFound();
             if (turn.Status != StudioTurnStatus.Succeeded)
                 return Results.Conflict(new { error = "Yalnızca başarılı bir sürüm seçilebilir." });
             session.SelectedTurnId = turn.Id;
@@ -341,10 +356,12 @@ public static class StudioEndpoints
             IMinioClient minio,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var session = await db.StudioSessions
                 .FirstOrDefaultAsync(s => s.Id == id && s.OwnerUserId == current.UserId, ct);
-            if (session is null) return Results.NotFound();
+            if (session is null)
+                return Results.NotFound();
             if (session.ContentId is not null)
                 return Results.Conflict(new { error = "Bu oyun zaten gönderildi.", contentId = session.ContentId });
             if (await db.StudioTurns.AnyAsync(t => t.SessionId == id
@@ -360,7 +377,8 @@ public static class StudioEndpoints
             var upload = await ContentEndpoints.StoreBundleBytesAsync(
                 Encoding.UTF8.GetBytes(turn.Html), "index.html", "text/html; charset=utf-8",
                 current.UserId.Value, minio, ct);
-            if (upload.Error is not null) return upload.Error;
+            if (upload.Error is not null)
+                return upload.Error;
 
             var content = new Domain.Content
             {
@@ -416,9 +434,11 @@ public static class StudioEndpoints
             IConfiguration config,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var session = await LoadOwnedSessionAsync(db, id, current.UserId.Value, tracking: true, ct);
-            if (session is null) return Results.NotFound();
+            if (session is null)
+                return Results.NotFound();
 
             var bucket = config["Minio:BucketPublished"] ?? "dijitalatolye-content-published";
             foreach (var key in session.Turns.Select(t => t.PreviewKey).OfType<string>())
@@ -487,7 +507,8 @@ public static class StudioEndpoints
         StudioOptions opts,
         CancellationToken ct)
     {
-        if (!opts.PlatformKeyConfigured) return opts.EffectiveAllowedModels;
+        if (!opts.PlatformKeyConfigured)
+            return opts.EffectiveAllowedModels;
         if (cache.TryGetValue<IReadOnlyList<string>>("studio:models", out var cached) && cached is not null)
             return cached;
 
@@ -498,7 +519,8 @@ public static class StudioEndpoints
             var live = (await client.ListModelsAsync(opts.PlatformApiKey, ct)).ToHashSet(StringComparer.Ordinal);
             // "auto" yönlendiricisi model listesinde görünmeyebilir; izinliyse koru.
             result = opts.EffectiveAllowedModels.Where(m => live.Contains(m) || m == "auto").ToList();
-            if (result.Count == 0) result = opts.EffectiveAllowedModels;
+            if (result.Count == 0)
+                result = opts.EffectiveAllowedModels;
             ttl = TimeSpan.FromMinutes(10);
         }
         catch (Exception ex) when (ex is EvrenApiException or HttpRequestException or TaskCanceledException)
@@ -514,7 +536,8 @@ public static class StudioEndpoints
         ContentDbContext db, Guid id, Guid userId, bool tracking, CancellationToken ct)
     {
         var query = db.StudioSessions.Include(s => s.Turns).AsQueryable();
-        if (!tracking) query = query.AsNoTracking();
+        if (!tracking)
+            query = query.AsNoTracking();
         return await query.FirstOrDefaultAsync(s => s.Id == id && s.OwnerUserId == userId, ct);
     }
 

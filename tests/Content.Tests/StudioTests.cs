@@ -124,7 +124,8 @@ public sealed class ChatStreamAccumulatorTests
             "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":120,\"completion_tokens\":45}}",
         ];
 
-        foreach (var line in lines) acc.Accept(line).Should().BeTrue();
+        foreach (var line in lines)
+            acc.Accept(line).Should().BeTrue();
         acc.Accept("data: [DONE]").Should().BeFalse();
 
         acc.Content.Should().Be("```html\n<html></html>\n```");

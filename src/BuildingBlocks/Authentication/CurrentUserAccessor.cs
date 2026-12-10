@@ -47,11 +47,13 @@ public sealed class CurrentUserAccessor : ICurrentUser
         get
         {
             var user = _accessor.HttpContext?.User;
-            if (user is null) return [];
+            if (user is null)
+                return [];
 
             // JWT RoleClaimType="role" (MapInboundClaims=false); ClaimTypes.Role bos kalir.
             var roleClaims = user.FindAll("role").Select(c => c.Value);
-            if (roleClaims.Any()) return roleClaims.ToArray();
+            if (roleClaims.Any())
+                return roleClaims.ToArray();
 
             return user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToArray();
         }

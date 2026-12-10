@@ -98,7 +98,8 @@ public static class GamePromptBuilder
     {
         var sb = new StringBuilder();
         sb.AppendLine("Ürettiğin kod platformun güvenlik kurallarını ihlal ediyor:");
-        foreach (var v in violations) sb.AppendLine($"- {v}");
+        foreach (var v in violations)
+            sb.AppendLine($"- {v}");
         sb.AppendLine();
         sb.AppendLine("Oyunun davranışını koruyarak bu ihlalleri gider ve TAM kodu aynı yanıt biçimiyle yeniden ver.");
         return [.. previousMessages, new("assistant", previousResponse), new("user", sb.ToString())];

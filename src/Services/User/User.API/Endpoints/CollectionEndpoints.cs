@@ -14,7 +14,8 @@ public static class CollectionEndpoints
 
         group.MapGet("/", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var items = await db.Collections.AsNoTracking()
                 .Where(c => c.UserId == current.UserId)
                 .Include(c => c.Items)
@@ -29,8 +30,10 @@ public static class CollectionEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(body.Name)) return Results.BadRequest("Name required");
+            if (current.UserId is null)
+                return Results.Unauthorized();
+            if (string.IsNullOrWhiteSpace(body.Name))
+                return Results.BadRequest("Name required");
             var collection = new UserCollection
             {
                 UserId = current.UserId.Value,
@@ -45,7 +48,8 @@ public static class CollectionEndpoints
 
         group.MapGet("/{id:guid}", async (Guid id, ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var collection = await db.Collections.AsNoTracking()
                 .Include(c => c.Items)
                 .FirstOrDefaultAsync(c => c.Id == id && c.UserId == current.UserId, ct);
@@ -59,12 +63,17 @@ public static class CollectionEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var collection = await db.Collections.FirstOrDefaultAsync(c => c.Id == id && c.UserId == current.UserId, ct);
-            if (collection is null) return Results.NotFound();
-            if (body.Name is not null) collection.Name = body.Name.Trim();
-            if (body.Description is not null) collection.Description = body.Description.Trim();
-            if (body.IsPublic is not null) collection.IsPublic = body.IsPublic.Value;
+            if (collection is null)
+                return Results.NotFound();
+            if (body.Name is not null)
+                collection.Name = body.Name.Trim();
+            if (body.Description is not null)
+                collection.Description = body.Description.Trim();
+            if (body.IsPublic is not null)
+                collection.IsPublic = body.IsPublic.Value;
             collection.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
@@ -72,9 +81,11 @@ public static class CollectionEndpoints
 
         group.MapDelete("/{id:guid}", async (Guid id, ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var collection = await db.Collections.FirstOrDefaultAsync(c => c.Id == id && c.UserId == current.UserId, ct);
-            if (collection is null) return Results.NotFound();
+            if (collection is null)
+                return Results.NotFound();
             db.Collections.Remove(collection);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
@@ -87,11 +98,14 @@ public static class CollectionEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var collection = await db.Collections.Include(c => c.Items)
                 .FirstOrDefaultAsync(c => c.Id == id && c.UserId == current.UserId, ct);
-            if (collection is null) return Results.NotFound();
-            if (collection.Items.Any(i => i.ContentId == body.ContentId)) return Results.Conflict("Already in collection");
+            if (collection is null)
+                return Results.NotFound();
+            if (collection.Items.Any(i => i.ContentId == body.ContentId))
+                return Results.Conflict("Already in collection");
             collection.Items.Add(new CollectionItem { CollectionId = id, ContentId = body.ContentId });
             collection.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
@@ -105,12 +119,15 @@ public static class CollectionEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var item = await db.CollectionItems
                 .FirstOrDefaultAsync(i => i.CollectionId == id && i.ContentId == contentId, ct);
-            if (item is null) return Results.NotFound();
+            if (item is null)
+                return Results.NotFound();
             var collection = await db.Collections.FirstOrDefaultAsync(c => c.Id == id && c.UserId == current.UserId, ct);
-            if (collection is null) return Results.NotFound();
+            if (collection is null)
+                return Results.NotFound();
             db.CollectionItems.Remove(item);
             collection.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);

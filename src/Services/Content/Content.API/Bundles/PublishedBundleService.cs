@@ -33,9 +33,11 @@ public sealed class PublishedBundleService
     /// </summary>
     public async Task ExtractAsync(Domain.Content content, CancellationToken ct)
     {
-        if (content.CurrentVersionId is null) return;
+        if (content.CurrentVersionId is null)
+            return;
         var version = content.Versions.FirstOrDefault(v => v.Id == content.CurrentVersionId);
-        if (version is null) return;
+        if (version is null)
+            return;
 
         var publishedBucket = PublishedBucket;
         var publishedPrefix = $"{content.Id:N}/{version.Id:N}";
@@ -83,7 +85,8 @@ public sealed class PublishedBundleService
             .WithPrefix(PrefixOf(content.Id))
             .WithRecursive(true), ct))
         {
-            if (!item.IsDir) keys.Add(item.Key);
+            if (!item.IsDir)
+                keys.Add(item.Key);
         }
 
         // S3 toplu silme isteği en fazla 1000 anahtar alır.

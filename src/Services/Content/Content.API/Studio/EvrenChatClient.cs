@@ -103,7 +103,8 @@ public sealed class EvrenChatClient : IEvrenChatClient
 
         while (await reader.ReadLineAsync(timeout.Token) is { } line)
         {
-            if (!acc.Accept(line)) break;
+            if (!acc.Accept(line))
+                break;
             if (onProgress is not null && DateTime.UtcNow - lastReport >= ProgressInterval)
             {
                 lastReport = DateTime.UtcNow;
@@ -138,7 +139,8 @@ public sealed class EvrenChatClient : IEvrenChatClient
 
     private async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
     {
-        if (response.IsSuccessStatusCode) return;
+        if (response.IsSuccessStatusCode)
+            return;
 
         var body = await response.Content.ReadAsStringAsync(ct);
         var (apiMessage, apiCode) = TryReadError(body);
@@ -207,10 +209,13 @@ public sealed class ChatStreamAccumulator
 
     public bool Accept(string line)
     {
-        if (!line.StartsWith("data:", StringComparison.Ordinal)) return true; // boş satır, yorum, event: vb.
+        if (!line.StartsWith("data:", StringComparison.Ordinal))
+            return true; // boş satır, yorum, event: vb.
         var data = line[5..].Trim();
-        if (data.Length == 0) return true;
-        if (data == "[DONE]") return false;
+        if (data.Length == 0)
+            return true;
+        if (data == "[DONE]")
+            return false;
 
         JsonDocument doc;
         try
@@ -243,8 +248,10 @@ public sealed class ChatStreamAccumulator
             }
             if (root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
             {
-                if (usage.TryGetProperty("prompt_tokens", out var p) && p.TryGetInt32(out var pt)) PromptTokens = pt;
-                if (usage.TryGetProperty("completion_tokens", out var q) && q.TryGetInt32(out var qt)) CompletionTokens = qt;
+                if (usage.TryGetProperty("prompt_tokens", out var p) && p.TryGetInt32(out var pt))
+                    PromptTokens = pt;
+                if (usage.TryGetProperty("completion_tokens", out var q) && q.TryGetInt32(out var qt))
+                    CompletionTokens = qt;
             }
         }
         return true;

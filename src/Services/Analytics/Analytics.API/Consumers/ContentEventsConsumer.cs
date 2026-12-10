@@ -13,7 +13,8 @@ public sealed class ContentPublishedConsumer : IConsumer<ContentPublishedV1>
 
     public async Task Consume(ConsumeContext<ContentPublishedV1> ctx)
     {
-        if (ctx.Message.IsReplay) return; // yeniden doldurma yeni bir yayın değildir
+        if (ctx.Message.IsReplay)
+            return; // yeniden doldurma yeni bir yayın değildir
         _db.Events.Add(new AnalyticsEvent
         {
             ContentId = ctx.Message.ContentId,

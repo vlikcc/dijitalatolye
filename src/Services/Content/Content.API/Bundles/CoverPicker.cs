@@ -30,11 +30,15 @@ public static class CoverPicker
 
     private static bool IsCandidate(string path, long length)
     {
-        if (length <= 0 || length > MaxCoverBytes) return false;
-        if (path.Contains("..", StringComparison.Ordinal)) return false;
-        if (path.StartsWith("__MACOSX/", StringComparison.Ordinal)) return false;
+        if (length <= 0 || length > MaxCoverBytes)
+            return false;
+        if (path.Contains("..", StringComparison.Ordinal))
+            return false;
+        if (path.StartsWith("__MACOSX/", StringComparison.Ordinal))
+            return false;
         var name = System.IO.Path.GetFileName(path);
-        if (string.IsNullOrEmpty(name) || name.StartsWith('.')) return false;
+        if (string.IsNullOrEmpty(name) || name.StartsWith('.'))
+            return false;
         return ImageExtensions.Contains(System.IO.Path.GetExtension(name));
     }
 }

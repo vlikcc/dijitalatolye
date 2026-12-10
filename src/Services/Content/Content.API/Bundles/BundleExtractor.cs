@@ -85,9 +85,11 @@ public sealed class BundleExtractor
         var uploaded = new List<(string RelativePath, long Length)>();
         foreach (var entry in zip.Entries)
         {
-            if (string.IsNullOrEmpty(entry.Name)) continue; // klasör girdileri atla
+            if (string.IsNullOrEmpty(entry.Name))
+                continue; // klasör girdileri atla
             var rel = entry.FullName.Replace('\\', '/').TrimStart('/');
-            if (rel.Contains("..", StringComparison.Ordinal)) continue; // zip-slip koruması (validator zaten reddetti ama yine de)
+            if (rel.Contains("..", StringComparison.Ordinal))
+                continue; // zip-slip koruması (validator zaten reddetti ama yine de)
 
             // Küçük dosyalar bellekte, büyük medya (video vb.) geçici dosyada tamponlanır:
             // MinIO yüklemesi uzunluğu bilinen, aranabilir bir akış ister.

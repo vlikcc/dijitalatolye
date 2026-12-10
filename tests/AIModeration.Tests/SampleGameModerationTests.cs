@@ -15,12 +15,14 @@ public sealed class SampleGameModerationTests
         for (; dir is not null && zipPath is null; dir = dir.Parent)
         {
             var path = Path.Combine(dir.FullName, "src", "Web", "dijitalatolye-web-ng", "public", "ornekler", "kesir-karsilastirma.zip");
-            if (File.Exists(path)) zipPath = path;
+            if (File.Exists(path))
+                zipPath = path;
         }
         zipPath.Should().NotBeNull("örnek ZIP scripts/build-sample-game.py ile üretilmeli");
 
         using var archive = ZipFile.OpenRead(zipPath!);
-        string Read(ZipArchiveEntry e) { using var r = new StreamReader(e.Open()); return r.ReadToEnd(); }
+        string Read(ZipArchiveEntry e)
+        { using var r = new StreamReader(e.Open()); return r.ReadToEnd(); }
         var html = Read(archive.GetEntry("index.html")!);
         var js = archive.Entries.Where(e => e.FullName.EndsWith(".js", StringComparison.OrdinalIgnoreCase))
             .ToDictionary(e => e.FullName, Read);

@@ -35,10 +35,12 @@ public sealed class UserProfileUpdatedSearchConsumer : IConsumer<UserProfileUpda
     public async Task Consume(ConsumeContext<UserProfileUpdatedV1> ctx)
     {
         var m = ctx.Message;
-        if (string.IsNullOrWhiteSpace(m.DisplayName)) return;
+        if (string.IsNullOrWhiteSpace(m.DisplayName))
+            return;
         var name = m.DisplayName.Trim();
         await _authors.UpsertAsync(m.UserId, name, ctx.CancellationToken);
         var updated = await _indexer.UpdateAuthorNameAsync(m.UserId, name, ctx.CancellationToken);
-        if (updated > 0) _logger.LogInformation("Yazar adı {Count} içerikte güncellendi: {UserId}", updated, m.UserId);
+        if (updated > 0)
+            _logger.LogInformation("Yazar adı {Count} içerikte güncellendi: {UserId}", updated, m.UserId);
     }
 }

@@ -13,7 +13,8 @@ public sealed class SampleGameZipTests
         for (; dir is not null; dir = dir.Parent)
         {
             var path = Path.Combine(dir.FullName, "src", "Web", "dijitalatolye-web-ng", "public", "ornekler", "kesir-karsilastirma.zip");
-            if (File.Exists(path)) return path;
+            if (File.Exists(path))
+                return path;
         }
         throw new FileNotFoundException("Örnek ZIP bulunamadı; scripts/build-sample-game.py ile üretin.");
     }

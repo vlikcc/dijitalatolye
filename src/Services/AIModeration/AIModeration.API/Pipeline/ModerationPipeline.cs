@@ -198,7 +198,7 @@ public sealed class ModerationPipeline
         sb.AppendLine("Entry HTML (ilk 4000 karakter):");
         sb.AppendLine(entryHtml.Length > 4000 ? entryHtml[..4000] : entryHtml);
         sb.AppendLine();
-        
+
         if (jsFiles.Any())
         {
             sb.AppendLine("Örnek JS Kodları (ilk 2 dosya, her biri max 2000 karakter):");

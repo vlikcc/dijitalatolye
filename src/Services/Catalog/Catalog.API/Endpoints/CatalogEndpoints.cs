@@ -1,10 +1,10 @@
+using System.Text.Json;
 using DijitalAtolye.BuildingBlocks.Authentication;
 using DijitalAtolye.Catalog.API.Domain;
 using DijitalAtolye.Catalog.API.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
 
 namespace DijitalAtolye.Catalog.API.Endpoints;
 
@@ -90,12 +90,14 @@ public static class CatalogEndpoints
                     .Where(x => EF.Functions.ILike(x.Code, s) || EF.Functions.ILike(x.Name, s))
                     .Select(x => x.Id)
                     .ToListAsync(ct);
-                if (subjectIds.Count == 0) return Results.Ok(Array.Empty<object>());
+                if (subjectIds.Count == 0)
+                    return Results.Ok(Array.Empty<object>());
                 unitsQuery = unitsQuery.Where(u => subjectIds.Contains(u.SubjectId));
             }
 
             var unitIds = await unitsQuery.Select(u => u.Id).ToListAsync(ct);
-            if (unitIds.Count == 0) return Results.Ok(Array.Empty<object>());
+            if (unitIds.Count == 0)
+                return Results.Ok(Array.Empty<object>());
 
             var outcomesQuery = db.Outcomes.AsNoTracking()
                 .Where(o => unitIds.Contains(o.UnitId));
@@ -126,7 +128,8 @@ public static class CatalogEndpoints
             var list = (codes ?? string.Empty)
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Distinct().Take(100).ToList();
-            if (list.Count == 0) return Results.Ok(Array.Empty<object>());
+            if (list.Count == 0)
+                return Results.Ok(Array.Empty<object>());
             var outcomes = await db.Outcomes.AsNoTracking()
                 .Where(o => list.Contains(o.Code))
                 .Select(o => new { o.Code, o.Description })
@@ -180,8 +183,10 @@ public static class CatalogEndpoints
                         join g in db.Grades.AsNoTracking() on u.GradeId equals g.Id
                         select new { u, s, g };
 
-            if (gradeId is not null) query = query.Where(x => x.g.Id == gradeId);
-            if (subjectId is not null) query = query.Where(x => x.s.Id == subjectId);
+            if (gradeId is not null)
+                query = query.Where(x => x.g.Id == gradeId);
+            if (subjectId is not null)
+                query = query.Where(x => x.s.Id == subjectId);
 
             var units = await query.OrderBy(x => x.g.Id).ThenBy(x => x.s.Name).ThenBy(x => x.u.Order)
                 .ToListAsync(ct);
@@ -240,7 +245,8 @@ public static class CatalogEndpoints
             CatalogDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var slug = Slugify(body.DisplayName);
             var existing = await db.Tags.FirstOrDefaultAsync(t => t.Slug == slug, ct);
             if (existing is not null)
@@ -356,8 +362,10 @@ public static class CatalogEndpoints
         var sb = new System.Text.StringBuilder(normalized.Length);
         foreach (var c in normalized)
         {
-            if (char.IsLetterOrDigit(c)) sb.Append(c);
-            else if (c is ' ' or '-' or '_' && (sb.Length == 0 || sb[^1] != '-')) sb.Append('-');
+            if (char.IsLetterOrDigit(c))
+                sb.Append(c);
+            else if (c is ' ' or '-' or '_' && (sb.Length == 0 || sb[^1] != '-'))
+                sb.Append('-');
         }
         return sb.ToString().Trim('-');
     }

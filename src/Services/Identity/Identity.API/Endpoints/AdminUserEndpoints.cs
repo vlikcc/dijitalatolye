@@ -103,7 +103,8 @@ public static class AdminUserEndpoints
         }
 
         var user = await userManager.FindByIdAsync(id.ToString()).ConfigureAwait(false);
-        if (user is null) return Results.NotFound();
+        if (user is null)
+            return Results.NotFound();
 
         if (string.Equals(body.Role, Roles.Editor, StringComparison.OrdinalIgnoreCase) &&
             !await userManager.IsInRoleAsync(user, Roles.Teacher).ConfigureAwait(false))
@@ -155,7 +156,8 @@ public static class AdminUserEndpoints
         }
 
         var user = await userManager.FindByIdAsync(id.ToString()).ConfigureAwait(false);
-        if (user is null) return Results.NotFound();
+        if (user is null)
+            return Results.NotFound();
         if (!await userManager.IsInRoleAsync(user, body.Role).ConfigureAwait(false))
         {
             return Results.NoContent();

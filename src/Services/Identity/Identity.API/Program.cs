@@ -1,7 +1,8 @@
+using System.Threading.RateLimiting;
 using DijitalAtolye.BuildingBlocks.Audit;
 using DijitalAtolye.BuildingBlocks.Authentication;
-using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.Common;
+using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.WebHostExtensions;
 using DijitalAtolye.Identity.API.Endpoints;
 using DijitalAtolye.Identity.API.Seed;
@@ -9,7 +10,6 @@ using DijitalAtolye.Identity.Application;
 using DijitalAtolye.Identity.Infrastructure;
 using DijitalAtolye.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 

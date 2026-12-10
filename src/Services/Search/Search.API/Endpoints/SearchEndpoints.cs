@@ -39,9 +39,12 @@ public static class SearchEndpoints
                 .Size(pageSize)
                 .Query(qd => qd.Bool(b =>
                 {
-                    if (mustQueries.Count > 0) b.Must(mustQueries.ToArray());
-                    else b.Must(m => m.MatchAll(_ => { }));
-                    if (filters.Count > 0) b.Filter(filters.ToArray());
+                    if (mustQueries.Count > 0)
+                        b.Must(mustQueries.ToArray());
+                    else
+                        b.Must(m => m.MatchAll(_ => { }));
+                    if (filters.Count > 0)
+                        b.Filter(filters.ToArray());
                 }))
                 .Aggregations(a => a
                     .Add("types", agg => agg.Terms(t => t.Field(f => f.Type).Size(5)))

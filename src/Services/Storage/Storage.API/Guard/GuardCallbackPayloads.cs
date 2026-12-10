@@ -45,7 +45,8 @@ public static class GuardSourceContentId
         versionId = Guid.Empty;
         bucket = string.Empty;
         key = string.Empty;
-        if (string.IsNullOrWhiteSpace(value)) return false;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
 
         var parts = value.Split(Separator, 4);
         if (parts.Length == 4)

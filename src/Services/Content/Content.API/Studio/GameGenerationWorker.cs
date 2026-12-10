@@ -76,7 +76,8 @@ public sealed class GameGenerationWorker : BackgroundService
                 .OrderBy(t => t.CreatedAtUtc)
                 .Select(t => t.Id)
                 .ToListAsync(ct);
-            foreach (var id in queued) _queue.Enqueue(id);
+            foreach (var id in queued)
+                _queue.Enqueue(id);
             if (interrupted > 0 || queued.Count > 0)
                 _logger.LogInformation("Stüdyo kurtarma: {Interrupted} yarım tur başarısız, {Queued} tur yeniden kuyrukta.", interrupted, queued.Count);
         }
@@ -97,13 +98,15 @@ public sealed class GameGenerationWorker : BackgroundService
             .ExecuteUpdateAsync(s => s
                 .SetProperty(t => t.Status, StudioTurnStatus.Running)
                 .SetProperty(t => t.StartedAtUtc, DateTime.UtcNow), stoppingToken);
-        if (claimed == 0) return;
+        if (claimed == 0)
+            return;
 
         var turn = await db.StudioTurns.FirstOrDefaultAsync(t => t.Id == turnId, stoppingToken);
         var session = turn is null
             ? null
             : await db.StudioSessions.FirstOrDefaultAsync(s => s.Id == turn.SessionId, stoppingToken);
-        if (turn is null || session is null) return;
+        if (turn is null || session is null)
+            return;
 
         try
         {

@@ -1,6 +1,6 @@
 using DijitalAtolye.BuildingBlocks.Authentication;
-using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.Common;
+using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.WebHostExtensions;
 using DijitalAtolye.Notification.API.Consumers;
 using DijitalAtolye.Notification.API.Email;

@@ -75,10 +75,14 @@ Kurallar:
     {
         // Aşama 1: draft metadata (subject/grade dahil; kazanım hariç)
         var subjects = await _catalog.GetSubjectNamesAsync(ct);
-        if (subjects is null || subjects.Count == 0) subjects = DefaultSubjects;
+        if (subjects is null || subjects.Count == 0)
+            subjects = DefaultSubjects;
         var draftJson = await CallLlmAsync(DraftSystemPrompt, BuildDraftUserPrompt(sampledText, subjects), ct);
         DraftFields draft;
-        try { draft = ParseDraft(draftJson); }
+        try
+        {
+            draft = ParseDraft(draftJson);
+        }
         catch (JsonException ex)
         {
             Logger.LogError(ex, "{Provider} draft yanıtı parse edilemedi: {Json}", ProviderName, draftJson);
@@ -99,7 +103,10 @@ Kurallar:
                     OutcomeSystemPrompt,
                     BuildOutcomeUserPrompt(sampledText, catalogOutcomes, draft),
                     ct);
-                try { pickedOutcomes = ParseOutcomes(outcomesJson, catalogOutcomes); }
+                try
+                {
+                    pickedOutcomes = ParseOutcomes(outcomesJson, catalogOutcomes);
+                }
                 catch (JsonException ex)
                 {
                     Logger.LogWarning(ex, "{Provider} outcome yanıtı parse edilemedi; boş liste ile devam: {Json}", ProviderName, outcomesJson);
@@ -195,15 +202,18 @@ Kurallar:
 
     private static string? ReadString(JsonElement root, string name)
     {
-        if (!root.TryGetProperty(name, out var v)) return null;
-        if (v.ValueKind != JsonValueKind.String) return null;
+        if (!root.TryGetProperty(name, out var v))
+            return null;
+        if (v.ValueKind != JsonValueKind.String)
+            return null;
         var s = v.GetString();
         return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     }
 
     private static int? ReadInt(JsonElement root, string name)
     {
-        if (!root.TryGetProperty(name, out var v)) return null;
+        if (!root.TryGetProperty(name, out var v))
+            return null;
         return v.ValueKind switch
         {
             JsonValueKind.Number when v.TryGetInt32(out var i) => i,
@@ -214,7 +224,8 @@ Kurallar:
 
     private static double? ReadDouble(JsonElement root, string name)
     {
-        if (!root.TryGetProperty(name, out var v)) return null;
+        if (!root.TryGetProperty(name, out var v))
+            return null;
         return v.ValueKind switch
         {
             JsonValueKind.Number when v.TryGetDouble(out var d) => d,
@@ -225,13 +236,15 @@ Kurallar:
 
     private static IEnumerable<string> ReadStringArray(JsonElement root, string name)
     {
-        if (!root.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.Array) yield break;
+        if (!root.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.Array)
+            yield break;
         foreach (var item in v.EnumerateArray())
         {
             if (item.ValueKind == JsonValueKind.String)
             {
                 var s = item.GetString();
-                if (!string.IsNullOrWhiteSpace(s)) yield return s.Trim();
+                if (!string.IsNullOrWhiteSpace(s))
+                    yield return s.Trim();
             }
         }
     }

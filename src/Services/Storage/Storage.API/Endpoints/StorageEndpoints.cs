@@ -17,7 +17,8 @@ public static class StorageEndpoints
             IObjectStorage objectStorage,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var bucket = body.Purpose switch
             {
                 "content" => ContentBucket,
@@ -43,7 +44,8 @@ public static class StorageEndpoints
             IFileVettingService vetting,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             if (file is null || file.Length == 0)
             {
                 return Results.BadRequest(new { error = "Dosya boş veya eksik." });
@@ -114,12 +116,18 @@ public static class StorageEndpoints
 
     private static readonly Dictionary<char, string> TurkishMap = new()
     {
-        ['ı'] = "i", ['İ'] = "I",
-        ['ş'] = "s", ['Ş'] = "S",
-        ['ğ'] = "g", ['Ğ'] = "G",
-        ['ü'] = "u", ['Ü'] = "U",
-        ['ö'] = "o", ['Ö'] = "O",
-        ['ç'] = "c", ['Ç'] = "C",
+        ['ı'] = "i",
+        ['İ'] = "I",
+        ['ş'] = "s",
+        ['Ş'] = "S",
+        ['ğ'] = "g",
+        ['Ğ'] = "G",
+        ['ü'] = "u",
+        ['Ü'] = "U",
+        ['ö'] = "o",
+        ['Ö'] = "O",
+        ['ç'] = "c",
+        ['Ç'] = "C",
     };
 
     /// <summary>
@@ -129,7 +137,8 @@ public static class StorageEndpoints
     /// </summary>
     private static string Sanitize(string? fileName)
     {
-        if (string.IsNullOrWhiteSpace(fileName)) return "file";
+        if (string.IsNullOrWhiteSpace(fileName))
+            return "file";
 
         var normalized = fileName.Normalize(System.Text.NormalizationForm.FormC);
         var invalid = Path.GetInvalidFileNameChars();

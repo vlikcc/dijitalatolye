@@ -1,7 +1,7 @@
 using DijitalAtolye.BuildingBlocks.Authentication;
+using DijitalAtolye.BuildingBlocks.Common;
 using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.Outbox;
-using DijitalAtolye.BuildingBlocks.Common;
 using DijitalAtolye.BuildingBlocks.WebHostExtensions;
 using DijitalAtolye.User.API.Consumers;
 using DijitalAtolye.User.API.Endpoints;

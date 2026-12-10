@@ -3,8 +3,8 @@ using DijitalAtolye.Analytics.API.Consumers;
 using DijitalAtolye.Analytics.API.Endpoints;
 using DijitalAtolye.Analytics.API.Persistence;
 using DijitalAtolye.BuildingBlocks.Authentication;
-using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.Common;
+using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
 using DijitalAtolye.BuildingBlocks.WebHostExtensions;
 using Microsoft.EntityFrameworkCore;
 

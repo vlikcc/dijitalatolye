@@ -27,7 +27,8 @@ public sealed class AuthFlowTests
     [Fact]
     public async Task Register_and_login_returns_tokens()
     {
-        if (!PostgresAvailable()) return;
+        if (!PostgresAvailable())
+            return;
 
         await using var factory = new IdentityWebAppFactory();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
@@ -84,7 +85,8 @@ public sealed class AuthFlowTests
     [Fact]
     public async Task Resend_verification_accepts_request()
     {
-        if (!PostgresAvailable()) return;
+        if (!PostgresAvailable())
+            return;
 
         await using var factory = new IdentityWebAppFactory();
         using var client = factory.CreateClient();
@@ -105,7 +107,8 @@ public sealed class AuthFlowTests
     [Fact]
     public async Task Login_rate_limit_returns_429_after_burst()
     {
-        if (!PostgresAvailable()) return;
+        if (!PostgresAvailable())
+            return;
 
         await using var factory = new IdentityWebAppFactory();
         using var client = factory.CreateClient();
@@ -130,7 +133,8 @@ public sealed class AuthFlowTests
     [Fact]
     public async Task Health_ready_returns_ok()
     {
-        if (!PostgresAvailable()) return;
+        if (!PostgresAvailable())
+            return;
 
         await using var factory = new IdentityWebAppFactory();
         using var client = factory.CreateClient();

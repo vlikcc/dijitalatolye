@@ -45,10 +45,12 @@ public sealed class WebPushSender : IPushSender
 
     public async Task SendToUserAsync(Guid userId, string title, string body, string? link, string type, CancellationToken ct = default)
     {
-        if (!Enabled) return;
+        if (!Enabled)
+            return;
 
         var subs = await _db.PushSubscriptions.Where(s => s.UserId == userId).ToListAsync(ct);
-        if (subs.Count == 0) return;
+        if (subs.Count == 0)
+            return;
 
         var payload = JsonSerializer.Serialize(new { title, body, link, type }, Json);
         var vapid = new VapidDetails(_opts.Subject, _opts.PublicKey, _opts.PrivateKey);

@@ -69,7 +69,7 @@ builder.Services.AddRateLimiter(options =>
                 AutoReplenishment = true,
             }));
 
-    options.GlobalLimiter =PartitionedRateLimiter.Create<HttpContext, string>(http =>
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
     {
         var key = PartitionKey(http);
         return RateLimitPartition.GetFixedWindowLimiter(

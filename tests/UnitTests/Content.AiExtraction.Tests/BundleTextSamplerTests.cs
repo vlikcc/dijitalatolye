@@ -1,8 +1,6 @@
 using System.IO.Compression;
 using System.Text;
-using DijitalAtolye.Content.API.AiExtraction;
 using FluentAssertions;
-using Xunit;
 
 namespace DijitalAtolye.Content.API.AiExtraction.Tests;
 

@@ -16,7 +16,8 @@ public static class NotificationPreferenceEndpoints
 
         group.MapGet("/", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var prefs = await db.NotificationPreferences.AsNoTracking()
                 .FirstOrDefaultAsync(p => p.UserId == current.UserId, ct);
             return Results.Ok(prefs ?? new NotificationPreference { UserId = current.UserId.Value });
@@ -28,17 +29,22 @@ public static class NotificationPreferenceEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var prefs = await db.NotificationPreferences.FirstOrDefaultAsync(p => p.UserId == current.UserId, ct);
             if (prefs is null)
             {
                 prefs = new NotificationPreference { UserId = current.UserId.Value };
                 db.NotificationPreferences.Add(prefs);
             }
-            if (body.EmailEnabled is not null) prefs.EmailEnabled = body.EmailEnabled.Value;
-            if (body.InAppEnabled is not null) prefs.InAppEnabled = body.InAppEnabled.Value;
-            if (body.ContentUpdates is not null) prefs.ContentUpdates = body.ContentUpdates.Value;
-            if (body.MarketingEmails is not null) prefs.MarketingEmails = body.MarketingEmails.Value;
+            if (body.EmailEnabled is not null)
+                prefs.EmailEnabled = body.EmailEnabled.Value;
+            if (body.InAppEnabled is not null)
+                prefs.InAppEnabled = body.InAppEnabled.Value;
+            if (body.ContentUpdates is not null)
+                prefs.ContentUpdates = body.ContentUpdates.Value;
+            if (body.MarketingEmails is not null)
+                prefs.MarketingEmails = body.MarketingEmails.Value;
             prefs.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             return Results.Ok(prefs);

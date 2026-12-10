@@ -27,11 +27,16 @@ public static class AuditEndpoints
             pageSize = pageSize <= 0 ? 50 : Math.Min(pageSize, 200);
 
             var q = db.AuditEntries.AsNoTracking().AsQueryable();
-            if (!string.IsNullOrWhiteSpace(action)) q = q.Where(x => x.Action == action);
-            if (!string.IsNullOrWhiteSpace(severity)) q = q.Where(x => x.Severity == severity);
-            if (userId.HasValue) q = q.Where(x => x.UserId == userId);
-            if (from.HasValue) q = q.Where(x => x.OccurredAt >= from.Value);
-            if (to.HasValue) q = q.Where(x => x.OccurredAt <= to.Value);
+            if (!string.IsNullOrWhiteSpace(action))
+                q = q.Where(x => x.Action == action);
+            if (!string.IsNullOrWhiteSpace(severity))
+                q = q.Where(x => x.Severity == severity);
+            if (userId.HasValue)
+                q = q.Where(x => x.UserId == userId);
+            if (from.HasValue)
+                q = q.Where(x => x.OccurredAt >= from.Value);
+            if (to.HasValue)
+                q = q.Where(x => x.OccurredAt <= to.Value);
 
             var total = await q.CountAsync().ConfigureAwait(false);
             var items = await q.OrderByDescending(x => x.OccurredAt)

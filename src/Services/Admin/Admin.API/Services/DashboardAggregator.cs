@@ -76,7 +76,8 @@ public sealed class DashboardAggregator
             var idsParam = string.Join(',', ids);
             var names = await GetJsonAsync<List<UserNameDto>>(
                 $"{_options.UserBaseUrl}/users/names?ids={Uri.EscapeDataString(idsParam)}", ct);
-            foreach (var n in names ?? []) nameMap[n.UserId] = n.DisplayName;
+            foreach (var n in names ?? [])
+                nameMap[n.UserId] = n.DisplayName;
         }
         var topTeachers = topRaw
             .Select(t => new TopTeacherDto(

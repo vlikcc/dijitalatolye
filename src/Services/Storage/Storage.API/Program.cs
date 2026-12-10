@@ -1,6 +1,6 @@
 using DijitalAtolye.BuildingBlocks.Authentication;
-using DijitalAtolye.BuildingBlocks.WebHostExtensions;
 using DijitalAtolye.BuildingBlocks.EventBus.Configuration;
+using DijitalAtolye.BuildingBlocks.WebHostExtensions;
 using DijitalAtolye.Storage.API.Consumers;
 using DijitalAtolye.Storage.API.Endpoints;
 using DijitalAtolye.Storage.API.Guard;
@@ -112,7 +112,8 @@ app.Run();
 
 static Uri? TryParsePublic(string value)
 {
-    if (string.IsNullOrWhiteSpace(value)) return null;
+    if (string.IsNullOrWhiteSpace(value))
+        return null;
     return Uri.TryCreate(value, UriKind.Absolute, out var u) ? u : null;
 }
 

@@ -25,8 +25,10 @@ public sealed class ExternalAuthTests
                 ["JwtIssuer:Audience"] = "dijitalatolye-api",
                 ["Database:AutoMigrate"] = "false",
             };
-            foreach (var (k, v) in extra) settings[k] = v;
-            foreach (var (k, v) in settings) builder.UseSetting(k, v);
+            foreach (var (k, v) in extra)
+                settings[k] = v;
+            foreach (var (k, v) in settings)
+                builder.UseSetting(k, v);
         }
     }
 

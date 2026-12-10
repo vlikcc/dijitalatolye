@@ -29,7 +29,8 @@ public sealed class ElasticAuthorDirectory : IAuthorDirectory
     {
         var doc = new AuthorDocument { UserId = userId, DisplayName = displayName.Trim() };
         var resp = await _client.IndexAsync(doc, idx => idx.Index(IndexName).Id(userId.ToString("N")), ct);
-        if (!resp.IsValidResponse) _logger.LogWarning("Author upsert failed: {Err}", resp.DebugInformation);
+        if (!resp.IsValidResponse)
+            _logger.LogWarning("Author upsert failed: {Err}", resp.DebugInformation);
     }
 
     public async Task<string?> GetNameAsync(Guid userId, CancellationToken ct = default)

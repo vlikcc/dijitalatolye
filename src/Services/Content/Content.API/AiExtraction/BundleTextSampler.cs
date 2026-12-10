@@ -35,7 +35,8 @@ public sealed class BundleTextSampler
             using var zip = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
             // manifest.json önce, sonra entry.html benzeri kök HTML, sonra alfabetik diğer HTML'ler
             var manifestTitle = TryReadManifestTitle(zip);
-            if (!string.IsNullOrWhiteSpace(manifestTitle)) titles.Add(manifestTitle!);
+            if (!string.IsNullOrWhiteSpace(manifestTitle))
+                titles.Add(manifestTitle!);
 
             var htmlEntries = zip.Entries
                 .Where(e => !string.IsNullOrEmpty(e.Name))
@@ -48,7 +49,8 @@ public sealed class BundleTextSampler
 
             foreach (var entry in htmlEntries)
             {
-                if (sb.Length >= maxChars) break;
+                if (sb.Length >= maxChars)
+                    break;
                 using var es = entry.Open();
                 using var ms = new MemoryStream();
                 es.CopyTo(ms);
@@ -62,7 +64,8 @@ public sealed class BundleTextSampler
         }
 
         var text = sb.ToString();
-        if (text.Length > maxChars) text = text[..maxChars];
+        if (text.Length > maxChars)
+            text = text[..maxChars];
 
         return new BundleSample(
             Text: text,
@@ -83,14 +86,21 @@ public sealed class BundleTextSampler
     {
         var html = TryDecode(bytes);
         var doc = new HtmlDocument { OptionEmptyCollection = true };
-        try { doc.LoadHtml(html); }
-        catch { return; }
+        try
+        {
+            doc.LoadHtml(html);
+        }
+        catch
+        {
+            return;
+        }
 
         var titleNode = doc.DocumentNode.SelectSingleNode("//title");
         if (titleNode is not null)
         {
             var t = Clean(titleNode.InnerText);
-            if (!string.IsNullOrWhiteSpace(t)) titles.Add(t);
+            if (!string.IsNullOrWhiteSpace(t))
+                titles.Add(t);
         }
 
         var headingNodes = doc.DocumentNode.SelectNodes("//h1|//h2|//h3");
@@ -99,7 +109,8 @@ public sealed class BundleTextSampler
             foreach (var h in headingNodes)
             {
                 var t = Clean(h.InnerText);
-                if (!string.IsNullOrWhiteSpace(t)) headings.Add(t);
+                if (!string.IsNullOrWhiteSpace(t))
+                    headings.Add(t);
             }
         }
 
@@ -111,13 +122,17 @@ public sealed class BundleTextSampler
 
         var body = doc.DocumentNode.SelectSingleNode("//body") ?? doc.DocumentNode;
         var bodyText = Clean(body.InnerText);
-        if (string.IsNullOrWhiteSpace(bodyText)) return;
+        if (string.IsNullOrWhiteSpace(bodyText))
+            return;
 
         var remaining = maxChars - sb.Length;
-        if (remaining <= 0) return;
-        if (bodyText.Length > remaining) bodyText = bodyText[..remaining];
+        if (remaining <= 0)
+            return;
+        if (bodyText.Length > remaining)
+            bodyText = bodyText[..remaining];
 
-        if (sb.Length > 0) sb.Append("\n\n---\n\n");
+        if (sb.Length > 0)
+            sb.Append("\n\n---\n\n");
         sb.Append(bodyText);
     }
 
@@ -125,7 +140,8 @@ public sealed class BundleTextSampler
     {
         var manifest = zip.Entries.FirstOrDefault(e =>
             string.Equals(e.Name, "manifest.json", StringComparison.OrdinalIgnoreCase));
-        if (manifest is null) return null;
+        if (manifest is null)
+            return null;
         try
         {
             using var sr = new StreamReader(manifest.Open());
@@ -142,13 +158,20 @@ public sealed class BundleTextSampler
 
     private static string TryDecode(byte[] bytes)
     {
-        try { return Encoding.UTF8.GetString(bytes); }
-        catch { return Encoding.GetEncoding("ISO-8859-9").GetString(bytes); }
+        try
+        {
+            return Encoding.UTF8.GetString(bytes);
+        }
+        catch
+        {
+            return Encoding.GetEncoding("ISO-8859-9").GetString(bytes);
+        }
     }
 
     private static string Clean(string raw)
     {
-        if (string.IsNullOrEmpty(raw)) return string.Empty;
+        if (string.IsNullOrEmpty(raw))
+            return string.Empty;
         var decoded = HtmlEntity.DeEntitize(raw);
         // whitespace normalize
         var sb = new StringBuilder(decoded.Length);
@@ -157,9 +180,11 @@ public sealed class BundleTextSampler
         {
             if (char.IsWhiteSpace(c))
             {
-                if (!lastSpace) { sb.Append(' '); lastSpace = true; }
+                if (!lastSpace)
+                { sb.Append(' '); lastSpace = true; }
             }
-            else { sb.Append(c); lastSpace = false; }
+            else
+            { sb.Append(c); lastSpace = false; }
         }
         return sb.ToString().Trim();
     }

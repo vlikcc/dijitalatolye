@@ -101,13 +101,15 @@ public sealed class OutboxDispatcher<TDbContext> : BackgroundService where TDbCo
         return _typeCache.GetOrAdd(fullName, key =>
         {
             var direct = Type.GetType(key);
-            if (direct is not null) return direct;
+            if (direct is not null)
+                return direct;
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             {
                 try
                 {
                     var t = asm.GetType(key, throwOnError: false, ignoreCase: false);
-                    if (t is not null) return t;
+                    if (t is not null)
+                        return t;
                 }
                 catch { /* dynamic asm vs */ }
             }

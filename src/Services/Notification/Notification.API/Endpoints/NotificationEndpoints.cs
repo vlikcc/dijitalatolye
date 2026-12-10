@@ -19,9 +19,11 @@ public static class NotificationEndpoints
 
         grp.MapPost("/{id:guid}/read", async (Guid id, ICurrentUser current, NotificationDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var n = await db.Notifications.FirstOrDefaultAsync(x => x.Id == id && x.UserId == current.UserId, ct);
-            if (n is null) return Results.NotFound();
+            if (n is null)
+                return Results.NotFound();
             n.ReadAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
@@ -38,7 +40,8 @@ public static class NotificationEndpoints
             NotificationDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             if (string.IsNullOrWhiteSpace(body.Endpoint) || string.IsNullOrWhiteSpace(body.P256dh) || string.IsNullOrWhiteSpace(body.Auth))
                 return Results.BadRequest("Eksik abonelik bilgisi.");
 
@@ -69,9 +72,11 @@ public static class NotificationEndpoints
             NotificationDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var sub = await db.PushSubscriptions.FirstOrDefaultAsync(s => s.Endpoint == body.Endpoint && s.UserId == current.UserId, ct);
-            if (sub is not null) { db.PushSubscriptions.Remove(sub); await db.SaveChangesAsync(ct); }
+            if (sub is not null)
+            { db.PushSubscriptions.Remove(sub); await db.SaveChangesAsync(ct); }
             return Results.NoContent();
         });
 
@@ -80,7 +85,8 @@ public static class NotificationEndpoints
 
     private static async Task<IResult> ListMine(ICurrentUser current, NotificationDbContext db, CancellationToken ct)
     {
-        if (current.UserId is null) return Results.Unauthorized();
+        if (current.UserId is null)
+            return Results.Unauthorized();
         var items = await db.Notifications.AsNoTracking()
             .Where(n => n.UserId == current.UserId)
             .OrderByDescending(n => n.CreatedAtUtc)

@@ -14,7 +14,8 @@ public static class EngagementEndpoints
 
         g.MapPost("/{id:guid}/like", async (Guid id, ContentDbContext db, ICurrentUser cu, CancellationToken ct) =>
         {
-            if (cu.UserId is null) return Results.Unauthorized();
+            if (cu.UserId is null)
+                return Results.Unauthorized();
             var exists = await db.Likes.AnyAsync(l => l.ContentId == id && l.UserId == cu.UserId, ct);
             if (!exists)
             {
@@ -27,7 +28,8 @@ public static class EngagementEndpoints
 
         g.MapDelete("/{id:guid}/like", async (Guid id, ContentDbContext db, ICurrentUser cu, CancellationToken ct) =>
         {
-            if (cu.UserId is null) return Results.Unauthorized();
+            if (cu.UserId is null)
+                return Results.Unauthorized();
             var like = await db.Likes.FirstOrDefaultAsync(l => l.ContentId == id && l.UserId == cu.UserId, ct);
             if (like is not null)
             {
@@ -40,7 +42,8 @@ public static class EngagementEndpoints
 
         g.MapPost("/{id:guid}/favorite", async (Guid id, ContentDbContext db, ICurrentUser cu, CancellationToken ct) =>
         {
-            if (cu.UserId is null) return Results.Unauthorized();
+            if (cu.UserId is null)
+                return Results.Unauthorized();
             if (!await db.Favorites.AnyAsync(f => f.ContentId == id && f.UserId == cu.UserId, ct))
             {
                 db.Favorites.Add(new ContentFavorite { ContentId = id, UserId = cu.UserId.Value });
@@ -77,8 +80,10 @@ public static class EngagementEndpoints
             ICurrentUser cu,
             CancellationToken ct) =>
         {
-            if (cu.UserId is null) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(req.Body)) return Results.BadRequest("Body required");
+            if (cu.UserId is null)
+                return Results.Unauthorized();
+            if (string.IsNullOrWhiteSpace(req.Body))
+                return Results.BadRequest("Body required");
             var comment = new ContentComment
             {
                 ContentId = id,
@@ -92,7 +97,8 @@ public static class EngagementEndpoints
 
         g.MapGet("/me/favorites", async (ContentDbContext db, ICurrentUser cu, CancellationToken ct) =>
         {
-            if (cu.UserId is null) return Results.Unauthorized();
+            if (cu.UserId is null)
+                return Results.Unauthorized();
             var ids = await db.Favorites
                 .Where(f => f.UserId == cu.UserId)
                 .Select(f => f.ContentId)
@@ -108,8 +114,10 @@ public static class EngagementEndpoints
             ICurrentUser cu,
             CancellationToken ct) =>
         {
-            if (cu.UserId is null) return Results.Unauthorized();
-            if (req.Score is < 1 or > 5) return Results.BadRequest("Score must be 1-5");
+            if (cu.UserId is null)
+                return Results.Unauthorized();
+            if (req.Score is < 1 or > 5)
+                return Results.BadRequest("Score must be 1-5");
             var rating = await db.Ratings.FirstOrDefaultAsync(r => r.ContentId == id && r.UserId == cu.UserId, ct);
             if (rating is null)
             {

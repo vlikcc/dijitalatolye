@@ -84,9 +84,11 @@ public static partial class GeneratedHtmlExtractor
 
     private static string? ExtractSummary(string response, int start)
     {
-        if (start < 0 || start >= response.Length) return null;
+        if (start < 0 || start >= response.Length)
+            return null;
         var text = SummaryHeading().Replace(response[start..].Trim(), string.Empty).Trim();
-        if (text.Length == 0) return null;
+        if (text.Length == 0)
+            return null;
         return text.Length <= MaxSummaryLength ? text : text[..MaxSummaryLength];
     }
 }

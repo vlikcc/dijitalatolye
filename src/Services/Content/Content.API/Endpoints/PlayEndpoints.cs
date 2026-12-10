@@ -19,15 +19,18 @@ public static class PlayEndpoints
             ContentMinioOptions minioOpts,
             CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(slug)) return Results.NotFound();
+            if (string.IsNullOrWhiteSpace(slug))
+                return Results.NotFound();
 
             var content = await db.Contents.AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Slug == slug, ct);
 
-            if (content is null) return Results.NotFound();
+            if (content is null)
+                return Results.NotFound();
             if (content.State != ContentState.Published && content.State != ContentState.Approved)
                 return Results.NotFound();
-            if (content.CurrentVersionId is null) return Results.NotFound();
+            if (content.CurrentVersionId is null)
+                return Results.NotFound();
 
             // Yayında olan içerikler `published` bucket'ında public-read olarak duruyor; doğrudan public URL'e
             // yönlendirmek hem iframe asset'lerinin (göreceli yollar) çalışmasını sağlar hem de signature gerektirmez.
@@ -42,7 +45,8 @@ public static class PlayEndpoints
             // Fallback: extract olmamış (eski) içerikler için presigned URL.
             var version = await db.Versions.AsNoTracking()
                 .FirstOrDefaultAsync(v => v.Id == content.CurrentVersionId, ct);
-            if (version is null) return Results.NotFound();
+            if (version is null)
+                return Results.NotFound();
             var args = new PresignedGetObjectArgs()
                 .WithBucket(version.StorageBucket)
                 .WithObject(version.StorageKey)

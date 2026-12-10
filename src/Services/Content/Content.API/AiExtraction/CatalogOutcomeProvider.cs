@@ -31,8 +31,10 @@ public sealed class CatalogOutcomeProvider : ICatalogOutcomeProvider
     public async Task<IReadOnlyList<CatalogOutcomeDto>> GetAsync(string? subject, int? grade, int limit, CancellationToken ct)
     {
         var qs = new List<string> { $"limit={limit}" };
-        if (!string.IsNullOrWhiteSpace(subject)) qs.Add($"subject={Uri.EscapeDataString(subject)}");
-        if (grade is not null) qs.Add($"grade={grade.Value}");
+        if (!string.IsNullOrWhiteSpace(subject))
+            qs.Add($"subject={Uri.EscapeDataString(subject)}");
+        if (grade is not null)
+            qs.Add($"grade={grade.Value}");
         var url = "/catalog/outcomes?" + string.Join('&', qs);
 
         try
@@ -56,7 +58,8 @@ public sealed class CatalogOutcomeProvider : ICatalogOutcomeProvider
             var items = await _http.GetFromJsonAsync<List<CatalogSubjectDto>>("/catalog/subjects", ct) ?? [];
             var names = items.Select(s => s.Name).Where(n => !string.IsNullOrWhiteSpace(n))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (names.Count > 0) _subjectCache = (DateTime.UtcNow, names);
+            if (names.Count > 0)
+                _subjectCache = (DateTime.UtcNow, names);
             return names;
         }
         catch (Exception ex)

@@ -30,7 +30,8 @@ public sealed class AIModerationCompletedConsumer : IConsumer<AIModerationComple
         }
 
         var existing = await _db.ReviewItems.AnyAsync(r => r.ContentId == msg.ContentId && r.VersionId == msg.VersionId, context.CancellationToken);
-        if (existing) return;
+        if (existing)
+            return;
 
         var priority = msg.Decision switch
         {

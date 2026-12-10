@@ -41,8 +41,10 @@ public sealed class BundleValidator
     public static async Task<BundleValidationResult> ValidateAsync(Stream bundle, string fileName, string? declaredManifestEntry, CancellationToken ct)
     {
         var length = bundle.Length;
-        if (length == 0) throw new BundleValidationException("Boş dosya yüklendi.");
-        if (length > BundleLimits.MaxBytesFor(fileName)) throw new BundleValidationException(BundleLimits.TooLargeMessage(fileName));
+        if (length == 0)
+            throw new BundleValidationException("Boş dosya yüklendi.");
+        if (length > BundleLimits.MaxBytesFor(fileName))
+            throw new BundleValidationException(BundleLimits.TooLargeMessage(fileName));
 
         bundle.Position = 0;
         var sha = Convert.ToHexString(await SHA256.HashDataAsync(bundle, ct)).ToLowerInvariant();
@@ -73,15 +75,19 @@ public sealed class BundleValidator
         zipStream.Position = 0;
         using var archive = new ZipArchive(zipStream, ZipArchiveMode.Read, leaveOpen: true);
 
-        if (archive.Entries.Count == 0) throw new BundleValidationException("ZIP arşivi boş.");
-        if (archive.Entries.Count > 500) throw new BundleValidationException("ZIP arşivi 500'den fazla dosya içeremez.");
+        if (archive.Entries.Count == 0)
+            throw new BundleValidationException("ZIP arşivi boş.");
+        if (archive.Entries.Count > 500)
+            throw new BundleValidationException("ZIP arşivi 500'den fazla dosya içeremez.");
 
         var fileCount = 0;
         ZipArchiveEntry? manifestEntry = null;
         foreach (var entry in archive.Entries)
         {
-            if (string.IsNullOrEmpty(entry.Name)) continue; // klasör girdileri
-            if (IsOsMetadataEntry(entry.FullName, entry.Name)) continue; // macOS __MACOSX/._*, .DS_Store, Thumbs.db vb.
+            if (string.IsNullOrEmpty(entry.Name))
+                continue; // klasör girdileri
+            if (IsOsMetadataEntry(entry.FullName, entry.Name))
+                continue; // macOS __MACOSX/._*, .DS_Store, Thumbs.db vb.
             if (entry.FullName.Contains("..", StringComparison.Ordinal) || entry.FullName.StartsWith('/'))
                 throw new BundleValidationException($"Şüpheli yol: {entry.FullName}");
             if (entry.Length > BundleLimits.MaxZipBytes)
@@ -145,7 +151,8 @@ public sealed class BundleValidator
             entryExists = true;
         }
 
-        if (!entryExists) throw new BundleValidationException($"manifest.entry dosyası ZIP içinde bulunamadı: {entryPath}");
+        if (!entryExists)
+            throw new BundleValidationException($"manifest.entry dosyası ZIP içinde bulunamadı: {entryPath}");
 
         if (!string.IsNullOrWhiteSpace(declaredEntry)
             && !string.Equals(declaredEntry, entryPath, StringComparison.OrdinalIgnoreCase)
@@ -166,11 +173,16 @@ public sealed class BundleValidator
     private static bool IsOsMetadataEntry(string fullName, string name)
     {
         var normalized = fullName.Replace('\\', '/');
-        if (normalized.StartsWith("__MACOSX/", StringComparison.Ordinal)) return true;
-        if (name.StartsWith("._", StringComparison.Ordinal)) return true;
-        if (string.Equals(name, ".DS_Store", StringComparison.OrdinalIgnoreCase)) return true;
-        if (string.Equals(name, "Thumbs.db", StringComparison.OrdinalIgnoreCase)) return true;
-        if (string.Equals(name, "desktop.ini", StringComparison.OrdinalIgnoreCase)) return true;
+        if (normalized.StartsWith("__MACOSX/", StringComparison.Ordinal))
+            return true;
+        if (name.StartsWith("._", StringComparison.Ordinal))
+            return true;
+        if (string.Equals(name, ".DS_Store", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (string.Equals(name, "Thumbs.db", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (string.Equals(name, "desktop.ini", StringComparison.OrdinalIgnoreCase))
+            return true;
         return false;
     }
 

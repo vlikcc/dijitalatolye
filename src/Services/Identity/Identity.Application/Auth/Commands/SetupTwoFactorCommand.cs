@@ -1,9 +1,9 @@
+using System.Text.Encodings.Web;
 using DijitalAtolye.BuildingBlocks.Common.Errors;
 using DijitalAtolye.BuildingBlocks.Common.Results;
 using DijitalAtolye.Identity.Domain.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
-using System.Text.Encodings.Web;
 
 namespace DijitalAtolye.Identity.Application.Auth.Commands;
 

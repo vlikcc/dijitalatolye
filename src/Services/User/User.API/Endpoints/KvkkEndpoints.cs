@@ -17,7 +17,8 @@ public static class KvkkEndpoints
 
         group.MapGet("/export", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var profile = await db.Profiles.AsNoTracking()
                 .FirstOrDefaultAsync(p => p.UserId == current.UserId, ct);
             var payload = new
@@ -34,9 +35,11 @@ public static class KvkkEndpoints
 
         group.MapPost("/anonymize", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var profile = await db.Profiles.FirstOrDefaultAsync(p => p.UserId == current.UserId, ct);
-            if (profile is null) return Results.NotFound();
+            if (profile is null)
+                return Results.NotFound();
             profile.DisplayName = $"silinmis-kullanici-{current.UserId.ToString()![..8]}";
             profile.FullName = null;
             profile.Bio = null;
@@ -49,9 +52,11 @@ public static class KvkkEndpoints
 
         group.MapPost("/delete-request", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var profile = await db.Profiles.FirstOrDefaultAsync(p => p.UserId == current.UserId, ct);
-            if (profile is null) return Results.NotFound();
+            if (profile is null)
+                return Results.NotFound();
             profile.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             return Results.Accepted(value: new

@@ -98,8 +98,10 @@ public sealed class MebCatalogImporter
         var added = 0;
         foreach (var row in rows)
         {
-            if (string.IsNullOrWhiteSpace(row.Code) || string.IsNullOrWhiteSpace(row.Name)) continue;
-            if (codes.Contains(row.Code) || names.Contains(row.Name)) continue;
+            if (string.IsNullOrWhiteSpace(row.Code) || string.IsNullOrWhiteSpace(row.Name))
+                continue;
+            if (codes.Contains(row.Code) || names.Contains(row.Name))
+                continue;
             _db.Subjects.Add(new Subject { Code = row.Code, Name = row.Name });
             codes.Add(row.Code);
             names.Add(row.Name);

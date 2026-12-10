@@ -41,8 +41,14 @@ public sealed class AssignmentReminderWorker : BackgroundService
                 _logger.LogError(ex, "AssignmentReminderWorker iteration failed");
             }
 
-            try { await Task.Delay(PollInterval, stoppingToken).ConfigureAwait(false); }
-            catch (OperationCanceledException) { break; }
+            try
+            {
+                await Task.Delay(PollInterval, stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
     }
 
@@ -68,7 +74,8 @@ public sealed class AssignmentReminderWorker : BackgroundService
             .Take(BatchSize)
             .ToListAsync(ct);
 
-        if (rows.Count == 0) return;
+        if (rows.Count == 0)
+            return;
 
         foreach (var row in rows)
         {

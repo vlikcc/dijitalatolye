@@ -40,15 +40,25 @@ public abstract class BaseNotificationConsumer
     {
         var n = new InAppNotification
         {
-            UserId = userId, Type = type, Title = title, Body = body, Link = link,
+            UserId = userId,
+            Type = type,
+            Title = title,
+            Body = body,
+            Link = link,
         };
         Db.Notifications.Add(n);
         await Db.SaveChangesAsync(ct);
         await Hub.Clients.Group($"user-{userId}").SendAsync("notification", n, ct);
 
         // Web push (abonelik varsa); hata bildirim akışını bozmaz.
-        try { await Push.SendToUserAsync(userId, title, body, link, type, ct); }
-        catch (Exception ex) { Logger.LogWarning(ex, "Web push emit failed for {UserId}", userId); }
+        try
+        {
+            await Push.SendToUserAsync(userId, title, body, link, type, ct);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Web push emit failed for {UserId}", userId);
+        }
     }
 
     protected async Task SendEmailSafeAsync(string toEmail, string subject, string template, string html, CancellationToken ct)
@@ -212,7 +222,8 @@ public sealed class EditorDecisionConsumer : BaseNotificationConsumer, IConsumer
         // V1: ContentId'yi link olarak bildirim akışında yayınla, kullanıcı kendi panelinden görsün.
         // (UserId resolve etmek için ileride Content snapshot servisi eklenebilir.)
         Logger.LogInformation("EditorDecisionMade: content={Content} decision={Decision}", msg.ContentId, msg.Decision);
-        _ = title; _ = body;
+        _ = title;
+        _ = body;
         await Task.CompletedTask;
     }
 }
@@ -225,7 +236,8 @@ public sealed class ContentPublishedConsumer : BaseNotificationConsumer, IConsum
     public async Task Consume(ConsumeContext<ContentPublishedV1> context)
     {
         var msg = context.Message;
-        if (msg.IsReplay) return; // arama dizini yeniden doldurma: yazara tekrar bildirim gitmesin
+        if (msg.IsReplay)
+            return; // arama dizini yeniden doldurma: yazara tekrar bildirim gitmesin
         await EmitAsync(msg.AuthorUserId, "ContentPublished", "İçeriğiniz yayında!",
             $"\"{msg.Title}\" içeriğiniz yayınlandı: {msg.PlayUrl}", msg.PlayUrl, context.CancellationToken);
     }

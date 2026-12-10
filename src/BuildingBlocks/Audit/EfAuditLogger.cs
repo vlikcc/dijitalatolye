@@ -71,7 +71,8 @@ public sealed class EfAuditLogger : IAuditLogger
         entry.UserId ??= _currentUser.UserId;
         entry.UserName ??= _currentUser.DisplayName ?? _currentUser.Email;
         var ctx = _http.HttpContext;
-        if (ctx is null) return;
+        if (ctx is null)
+            return;
         entry.IpAddress ??= ctx.Connection.RemoteIpAddress?.ToString();
         entry.UserAgent ??= ctx.Request.Headers.UserAgent.ToString();
         entry.CorrelationId ??= ctx.TraceIdentifier;

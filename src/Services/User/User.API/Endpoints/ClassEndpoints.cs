@@ -18,8 +18,10 @@ public static class ClassEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(body.Name)) return Results.BadRequest("Name required");
+            if (current.UserId is null)
+                return Results.Unauthorized();
+            if (string.IsNullOrWhiteSpace(body.Name))
+                return Results.BadRequest("Name required");
             var cls = new SchoolClass { TeacherUserId = current.UserId.Value, Name = body.Name.Trim() };
             db.Classes.Add(cls);
             await db.SaveChangesAsync(ct);
@@ -28,7 +30,8 @@ public static class ClassEndpoints
 
         group.MapGet("/mine", async (ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var rows = await db.Classes.AsNoTracking()
                 .Where(c => c.TeacherUserId == current.UserId)
                 .OrderByDescending(c => c.CreatedAtUtc)
@@ -39,7 +42,8 @@ public static class ClassEndpoints
 
         group.MapGet("/{id:guid}", async (Guid id, ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var cls = await db.Classes.AsNoTracking()
                 .Include(c => c.Members)
                 .FirstOrDefaultAsync(c => c.Id == id && c.TeacherUserId == current.UserId, ct);
@@ -53,10 +57,13 @@ public static class ClassEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var cls = await db.Classes.FirstOrDefaultAsync(c => c.Id == id && c.TeacherUserId == current.UserId, ct);
-            if (cls is null) return Results.NotFound();
-            if (!string.IsNullOrWhiteSpace(body.Name)) cls.Name = body.Name.Trim();
+            if (cls is null)
+                return Results.NotFound();
+            if (!string.IsNullOrWhiteSpace(body.Name))
+                cls.Name = body.Name.Trim();
             cls.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
@@ -64,9 +71,11 @@ public static class ClassEndpoints
 
         group.MapDelete("/{id:guid}", async (Guid id, ICurrentUser current, UserDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var cls = await db.Classes.FirstOrDefaultAsync(c => c.Id == id && c.TeacherUserId == current.UserId, ct);
-            if (cls is null) return Results.NotFound();
+            if (cls is null)
+                return Results.NotFound();
             db.Classes.Remove(cls);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
@@ -79,16 +88,20 @@ public static class ClassEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var cls = await db.Classes.Include(c => c.Members)
                 .FirstOrDefaultAsync(c => c.Id == id && c.TeacherUserId == current.UserId, ct);
-            if (cls is null) return Results.NotFound();
+            if (cls is null)
+                return Results.NotFound();
 
             var added = 0;
             foreach (var s in body.Students ?? [])
             {
-                if (s.UserId == Guid.Empty) continue;
-                if (cls.Members.Any(m => m.StudentUserId == s.UserId)) continue;
+                if (s.UserId == Guid.Empty)
+                    continue;
+                if (cls.Members.Any(m => m.StudentUserId == s.UserId))
+                    continue;
                 cls.Members.Add(new ClassMember
                 {
                     ClassId = cls.Id,
@@ -109,11 +122,14 @@ public static class ClassEndpoints
             UserDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var cls = await db.Classes.FirstOrDefaultAsync(c => c.Id == id && c.TeacherUserId == current.UserId, ct);
-            if (cls is null) return Results.NotFound();
+            if (cls is null)
+                return Results.NotFound();
             var member = await db.ClassMembers.FirstOrDefaultAsync(m => m.ClassId == id && m.StudentUserId == studentUserId, ct);
-            if (member is null) return Results.NotFound();
+            if (member is null)
+                return Results.NotFound();
             db.ClassMembers.Remove(member);
             cls.UpdatedAtUtc = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
@@ -125,7 +141,9 @@ public static class ClassEndpoints
 
     private static object ToDetail(SchoolClass c, IEnumerable<ClassMember> members) => new
     {
-        c.Id, c.Name, c.CreatedAtUtc,
+        c.Id,
+        c.Name,
+        c.CreatedAtUtc,
         members = members
             .OrderBy(m => m.StudentEmail)
             .Select(m => new { m.StudentUserId, m.StudentEmail, m.AddedAtUtc })

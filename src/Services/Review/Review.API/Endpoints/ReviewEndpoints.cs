@@ -38,10 +38,13 @@ public static class ReviewEndpoints
             ReviewDbContext db,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var item = await db.ReviewItems.FirstOrDefaultAsync(r => r.Id == id, ct);
-            if (item is null) return Results.NotFound();
-            if (item.Status != ReviewStatus.Queued) return Results.Conflict("Zaten atanmış veya karar verilmiş.");
+            if (item is null)
+                return Results.NotFound();
+            if (item.Status != ReviewStatus.Queued)
+                return Results.Conflict("Zaten atanmış veya karar verilmiş.");
             item.Status = ReviewStatus.Assigned;
             item.AssignedEditorId = current.UserId;
             item.AssignedAtUtc = DateTime.UtcNow;
@@ -57,10 +60,13 @@ public static class ReviewEndpoints
             IOutboxWriter outbox,
             CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var item = await db.ReviewItems.FirstOrDefaultAsync(r => r.Id == id, ct);
-            if (item is null) return Results.NotFound();
-            if (item.Status == ReviewStatus.Decided) return Results.Conflict("Karar verilmiş.");
+            if (item is null)
+                return Results.NotFound();
+            if (item.Status == ReviewStatus.Decided)
+                return Results.Conflict("Karar verilmiş.");
             if (item.AssignedEditorId is not null && item.AssignedEditorId != current.UserId)
             {
                 return Results.Forbid();
@@ -86,13 +92,14 @@ public static class ReviewEndpoints
 
         grp.MapGet("/dashboard", async (ICurrentUser current, ReviewDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var now = DateTime.UtcNow;
             var weekStart = now.AddDays(-7);
             var todayStart = now.Date;
 
             var pending = await db.ReviewItems.CountAsync(r => r.Status == ReviewStatus.Queued, ct);
-            
+
             var history = await db.ReviewItems.AsNoTracking()
                 .Where(r => r.Status == ReviewStatus.Decided && r.AssignedEditorId == current.UserId)
                 .ToListAsync(ct);
@@ -112,7 +119,8 @@ public static class ReviewEndpoints
 
         grp.MapGet("/history", async (ICurrentUser current, ReviewDbContext db, CancellationToken ct) =>
         {
-            if (current.UserId is null) return Results.Unauthorized();
+            if (current.UserId is null)
+                return Results.Unauthorized();
             var items = await db.ReviewItems.AsNoTracking()
                 .Where(r => r.Status == ReviewStatus.Decided && r.AssignedEditorId == current.UserId)
                 .OrderByDescending(r => r.DecidedAtUtc)

@@ -70,7 +70,8 @@ public sealed class HtmlJsStaticAnalyzer : IStaticAnalyzer
             if (!string.IsNullOrEmpty(href) && href.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
                 externalUrls.Add(href);
-                if (!IsAllowedHost(href)) warnings.Add($"Whitelist dışı stylesheet: {href}");
+                if (!IsAllowedHost(href))
+                    warnings.Add($"Whitelist dışı stylesheet: {href}");
             }
         }
 

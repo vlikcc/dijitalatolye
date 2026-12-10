@@ -55,7 +55,8 @@ public sealed class GuardSignatureService
 
     public bool IsTimestampFresh(string timestampHeader, int skewSeconds)
     {
-        if (!long.TryParse(timestampHeader, out var ts)) return false;
+        if (!long.TryParse(timestampHeader, out var ts))
+            return false;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         return Math.Abs(now - ts) <= skewSeconds;
     }

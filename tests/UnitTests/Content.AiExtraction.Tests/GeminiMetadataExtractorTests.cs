@@ -1,12 +1,10 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using DijitalAtolye.Content.API.AiExtraction;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Xunit;
 
 namespace DijitalAtolye.Content.API.AiExtraction.Tests;
 
@@ -99,7 +97,8 @@ public sealed class GeminiMetadataExtractorTests
                 request.Headers.TryGetValues("x-goog-api-key", out var v) ? v.Single() : null,
                 request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(ct));
             Requests.Add(sent);
-            if (Requests.Count > script.Length) throw new InvalidOperationException($"Beklenmeyen çağrı #{Requests.Count}");
+            if (Requests.Count > script.Length)
+                throw new InvalidOperationException($"Beklenmeyen çağrı #{Requests.Count}");
             return script[Requests.Count - 1](sent);
         }
     }

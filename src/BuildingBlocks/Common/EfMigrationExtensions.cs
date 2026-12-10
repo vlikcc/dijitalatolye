@@ -289,7 +289,8 @@ public static class EfMigrationExtensions
             .Concat(ops.OfType<AddForeignKeyOperation>())
             .Select(f => (Schema: schemaOf(f.Schema), f.Name))
             .ToList();
-        if (expected.Count == 0) return;
+        if (expected.Count == 0)
+            return;
 
         var existing = new HashSet<(string, string)>();
         await using (var cmd = CreateCommand(db, """
@@ -378,7 +379,8 @@ public static class EfMigrationExtensions
         IReadOnlyList<MigrationOperation> operations,
         CancellationToken ct)
     {
-        if (operations.Count == 0) return;
+        if (operations.Count == 0)
+            return;
         var commands = db.GetService<IMigrationsSqlGenerator>().Generate(operations, model);
         foreach (var command in commands)
         {
@@ -420,7 +422,8 @@ public static class EfMigrationExtensions
     private static async Task EnsureDatabaseExistsAsync(DbContext db, ILogger logger, CancellationToken ct)
     {
         var creator = (RelationalDatabaseCreator)db.GetService<IDatabaseCreator>();
-        if (await creator.ExistsAsync(ct).ConfigureAwait(false)) return;
+        if (await creator.ExistsAsync(ct).ConfigureAwait(false))
+            return;
 
         logger.LogInformation("Veritabanı yok, oluşturuluyor.");
         try
