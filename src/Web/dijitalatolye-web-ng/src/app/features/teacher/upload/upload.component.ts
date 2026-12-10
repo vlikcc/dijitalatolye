@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { switchMap, timer, Subscription, forkJoin } from 'rxjs';
@@ -14,6 +14,11 @@ import { ToastService } from '@shared/ui/toast.service';
 import { TYPE_META } from '@shared/ui/atolye';
 
 type AiField = 'title' | 'description' | 'subjects' | 'gradeLevels' | 'durationMinutes' | 'difficulty' | 'tags' | 'outcomeCodes';
+
+/** Bayt → "12,3 MB" (yükleme ilerlemesi için). */
+function formatMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`;
+}
 
 /** Paket boyut sınırları (MB) — Content.API BundleLimits ile aynı. */
 const MAX_ZIP_MB = 500;
@@ -90,7 +95,23 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
                   <svg daIcon="cloudUpload"></svg><b>ZIP dosyasını yükleyin</b><small>Sürükleyip bırakın veya seçin</small><span class="btn btn-outline btn-sm">Dosya Seç</span>
                 </label>
                 @switch (phase()) {
-                  @case ('uploading') { <div class="notice"><svg daIcon="upload"></svg> Dosya yükleniyor…</div> }
+                  @case ('uploading') {
+                    <div class="upload-progress" role="status" aria-live="polite">
+                      <div class="up-head">
+                        <span><svg daIcon="upload"></svg>
+                          @if (uploadPercent() < 100) { Dosya yükleniyor… } @else { Dosya alındı, sunucuda doğrulanıyor… }
+                        </span>
+                        <b>%{{ uploadPercent() }}</b>
+                      </div>
+                      <div class="up-bar" role="progressbar" aria-label="Yükleme ilerlemesi" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="uploadPercent()">
+                        <div class="up-fill" [style.width.%]="uploadPercent()" [class.processing]="uploadPercent() >= 100"></div>
+                      </div>
+                      <div class="up-foot">
+                        <small class="muted">{{ uploadSizeText() }}</small>
+                        @if (uploadPercent() < 100) { <button type="button" class="btn btn-outline btn-sm" (click)="cancelUpload()">İptal</button> }
+                      </div>
+                    </div>
+                  }
                   @case ('guardScanning') { <div class="notice"><svg daIcon="shield"></svg> Güvenlik taraması yapılıyor… (birkaç saniye sürebilir)</div> }
                   @case ('extracting') { <div class="notice"><svg daIcon="sparkles"></svg> Tarama temiz — yapay zekâ önerileri hazırlanıyor…</div> }
                 }
@@ -240,6 +261,18 @@ export class UploadComponent {
   readonly manualEdited = signal<Set<AiField>>(new Set());
 
   private guardPollSub: Subscription | null = null;
+  private uploadSub: Subscription | null = null;
+
+  /** Gönderilen / toplam bayt (yükleme sürerken). */
+  readonly uploadProgress = signal<{ loaded: number; total: number } | null>(null);
+  readonly uploadPercent = computed(() => {
+    const p = this.uploadProgress();
+    return p && p.total > 0 ? Math.min(100, Math.floor((p.loaded / p.total) * 100)) : 0;
+  });
+  readonly uploadSizeText = computed(() => {
+    const p = this.uploadProgress();
+    return p && p.total > 0 ? `${formatMb(p.loaded)} / ${formatMb(p.total)}` : '';
+  });
 
   readonly form = this.fb.group({
     title: ['', Validators.required],
@@ -291,6 +324,11 @@ export class UploadComponent {
   });
 
   constructor() {
+    // Sayfadan çıkılınca süren yükleme (XHR) ve tarama sorgulaması durdurulur.
+    inject(DestroyRef).onDestroy(() => {
+      this.uploadSub?.unsubscribe();
+      this.stopGuardPolling();
+    });
     // Dersleri katalogdan yükle (TYMM öğretim programlarındaki tüm dersler); hata halinde fallback liste kalır.
     this.api.get<CatalogSubject[]>('/catalog/subjects').subscribe({
       next: (list) => {
@@ -414,12 +452,21 @@ export class UploadComponent {
     }
 
     this.phase.set('uploading');
+    this.uploadProgress.set({ loaded: 0, total: file.size });
     const fd = new FormData();
     fd.append('file', file);
     fd.append('type', this.selectedType());
 
-    this.api.postFormData<BundleUploadResponse>('/contents/bundle-upload', fd).subscribe({
-      next: (uploaded) => {
+    this.uploadSub?.unsubscribe();
+    this.uploadSub = this.api.postFormDataWithProgress<BundleUploadResponse>('/contents/bundle-upload', fd).subscribe({
+      next: (event) => {
+        if (event.kind === 'progress') {
+          this.uploadProgress.set({ loaded: event.loaded, total: event.total || file.size });
+          return;
+        }
+        const uploaded = event.body;
+        this.uploadSub = null;
+        this.uploadProgress.set(null);
         this.draftContentId.set(uploaded.contentId);
         this.extraction.set({
           bucket: uploaded.bucket,
@@ -445,11 +492,22 @@ export class UploadComponent {
         this.startGuardPolling(uploaded.contentId);
       },
       error: (err) => {
+        this.uploadSub = null;
+        this.uploadProgress.set(null);
         const r = (err as { error?: { error?: string; detail?: string } })?.error;
         this.uploadError.set(r?.error ?? r?.detail ?? 'Dosya yüklenemedi. Lütfen tekrar deneyin.');
         this.phase.set('idle');
       },
     });
+  }
+
+  /** Süren yüklemeyi durdurur (abonelik bırakılınca XHR iptal edilir). */
+  cancelUpload(): void {
+    this.uploadSub?.unsubscribe();
+    this.uploadSub = null;
+    this.uploadProgress.set(null);
+    this.phase.set('idle');
+    this.uploadError.set('Yükleme iptal edildi.');
   }
 
   private startGuardPolling(contentId: string): void {

@@ -1,8 +1,13 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient, HttpEventType, HttpParams } from '@angular/common/http';
+import { Observable, filter, map } from 'rxjs';
 
 export const API_BASE = '/api';
+
+/** İlerlemeli yükleme olayı: gönderilen bayt sayısı veya sunucunun yanıtı. */
+export type UploadEvent<T> =
+  | { kind: 'progress'; loaded: number; total: number }
+  | { kind: 'done'; body: T };
 
 /**
  * HttpClient sarmalayıcı: tüm istek yolları "/api/..." prefix'iyle gider.
@@ -34,6 +39,19 @@ export class ApiService {
 
   postFormData<T>(path: string, formData: FormData): Observable<T> {
     return this.http.post<T>(this.url(path), formData);
+  }
+
+  /**
+   * Multipart yükleme; gönderim ilerlemesini ve ardından yanıtı yayınlar. Aboneliği bırakmak isteği iptal eder.
+   * Yükleme ilerlemesi yalnızca XHR arka ucunda raporlanır (app.config: withFetch kullanılmaz).
+   */
+  postFormDataWithProgress<T>(path: string, formData: FormData): Observable<UploadEvent<T>> {
+    return this.http.post<T>(this.url(path), formData, { reportProgress: true, observe: 'events' }).pipe(
+      filter((e) => e.type === HttpEventType.UploadProgress || e.type === HttpEventType.Response),
+      map((e): UploadEvent<T> => e.type === HttpEventType.UploadProgress
+        ? { kind: 'progress', loaded: e.loaded, total: e.total ?? 0 }
+        : { kind: 'done', body: (e as { body: T }).body }),
+    );
   }
 
   private url(path: string): string {

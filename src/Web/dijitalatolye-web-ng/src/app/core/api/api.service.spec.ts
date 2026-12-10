@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApiService } from './api.service';
+import { ApiService, UploadEvent } from './api.service';
 
 describe('ApiService', () => {
   let api: ApiService;
@@ -57,6 +57,29 @@ describe('ApiService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body instanceof FormData).toBeTrue();
     req.flush({});
+  });
+
+  it('postFormDataWithProgress önce ilerlemeyi sonra yanıtı yayınlar', () => {
+    const events: UploadEvent<{ id: string }>[] = [];
+    api.postFormDataWithProgress<{ id: string }>('/contents/bundle-upload', new FormData()).subscribe((e) => events.push(e));
+    const req = http.expectOne('/api/contents/bundle-upload');
+    expect(req.request.reportProgress).toBeTrue();
+    req.event({ type: HttpEventType.Sent });
+    req.event({ type: HttpEventType.UploadProgress, loaded: 25, total: 100 });
+    req.event({ type: HttpEventType.UploadProgress, loaded: 100, total: 100 });
+    req.flush({ id: 'c1' });
+    expect(events).toEqual([
+      { kind: 'progress', loaded: 25, total: 100 },
+      { kind: 'progress', loaded: 100, total: 100 },
+      { kind: 'done', body: { id: 'c1' } },
+    ]);
+  });
+
+  it('postFormDataWithProgress aboneliği bırakılınca istek iptal edilir', () => {
+    const sub = api.postFormDataWithProgress('/contents/bundle-upload', new FormData()).subscribe();
+    const req = http.expectOne('/api/contents/bundle-upload');
+    sub.unsubscribe();
+    expect(req.cancelled).toBeTrue();
   });
 
   it('PUT/PATCH/DELETE doğru method ile gider', () => {

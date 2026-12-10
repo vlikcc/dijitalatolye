@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { UploadComponent } from './upload.component';
@@ -126,6 +126,38 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(component.uploadError()).toBeNull();
     expect(component.phase()).toBe('uploading');
     http.expectOne(r => r.url.includes('/contents/bundle-upload'));
+  });
+
+  it('yükleme sırasında yüzde ve boyut gösterilir, bitince sunucu doğrulaması belirtilir', () => {
+    (component as any).handleFile(fakeFile('oyun.zip', 200 * 1024 * 1024));
+    const req = http.expectOne(r => r.url.includes('/contents/bundle-upload'));
+    expect(component.uploadPercent()).toBe(0);
+
+    req.event({ type: HttpEventType.UploadProgress, loaded: 50 * 1024 * 1024, total: 200 * 1024 * 1024 });
+    fixture.detectChanges();
+    expect(component.uploadPercent()).toBe(25);
+    expect(component.uploadSizeText()).toBe('50 MB / 200 MB');
+    const box = (fixture.nativeElement as HTMLElement).querySelector('.upload-progress')!;
+    expect(box.textContent).toContain('%25');
+    expect(box.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('25');
+
+    req.event({ type: HttpEventType.UploadProgress, loaded: 200 * 1024 * 1024, total: 200 * 1024 * 1024 });
+    fixture.detectChanges();
+    expect(box.textContent).toContain('sunucuda doğrulanıyor');
+    expect(box.querySelector('button')).toBeNull();
+  });
+
+  it('İptal yüklemeyi durdurur ve isteği iptal eder', () => {
+    (component as any).handleFile(fakeFile('oyun.zip', 10 * 1024 * 1024));
+    const req = http.expectOne(r => r.url.includes('/contents/bundle-upload'));
+    req.event({ type: HttpEventType.UploadProgress, loaded: 1024, total: 10 * 1024 * 1024 });
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.upload-progress button')!.click();
+
+    expect(req.cancelled).toBeTrue();
+    expect(component.phase()).toBe('idle');
+    expect(component.uploadError()).toBe('Yükleme iptal edildi.');
   });
 
   it('tek HTML için sınır 50 MB kalır', () => {
