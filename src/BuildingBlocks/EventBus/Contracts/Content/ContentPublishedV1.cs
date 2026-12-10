@@ -21,4 +21,9 @@ public sealed record ContentPublishedV1 : IntegrationEvent
     public required IReadOnlyCollection<int> GradeLevels { get; init; }
     public required IReadOnlyCollection<string> Subjects { get; init; }
     public required DateTime PublishedAt { get; init; }
+    /// <summary>
+    /// İçeriğin kapak görseli var mı (paketten seçilen veya öğretmenin yüklediği). Görsel
+    /// <c>GET /contents/{ContentId}/cover</c> üzerinden servis edilir. Eski mesajlarda yoktur → false.
+    /// </summary>
+    public bool HasCover { get; init; }
 }

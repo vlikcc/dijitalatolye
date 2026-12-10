@@ -42,6 +42,10 @@ public sealed class Content
     public string? CoverImageBucket { get; set; }
     public string? CoverImageKey { get; set; }
 
+    /// <summary>Kapak görseli kayıtlı mı (EF tarafından eşlenmez; sorgularda alanların kendisini kullanın).</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public bool HasCover => !string.IsNullOrWhiteSpace(CoverImageBucket) && !string.IsNullOrWhiteSpace(CoverImageKey);
+
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
 
     public DateTime? PublishedAtUtc { get; set; }

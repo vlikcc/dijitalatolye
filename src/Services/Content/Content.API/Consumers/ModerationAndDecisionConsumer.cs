@@ -132,6 +132,7 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
                             GradeLevels = content.GradeLevels.AsReadOnly(),
                             Subjects = content.Subjects.AsReadOnly(),
                             PublishedAt = content.PublishedAtUtc!.Value,
+                            HasCover = content.HasCover,
                         }, ct: context.CancellationToken);
                         DijitalAtolye.BuildingBlocks.WebHostExtensions.DomainMetrics.ContentPublished.Add(1);
                     }
@@ -171,6 +172,14 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
 
             content.PublishedBucket = publishedBucket;
             content.PublishedKey = result.EntryKey;
+            // Kapak paketin içinden gelir. Öğretmenin ayrıca yüklediği bir kapak (başka kova) korunur;
+            // paketten seçilmiş eski kapak ise yeni sürümün kapağıyla güncellenir.
+            if (result.CoverKey is not null
+                && (string.IsNullOrWhiteSpace(content.CoverImageKey) || content.CoverImageBucket == publishedBucket))
+            {
+                content.CoverImageBucket = publishedBucket;
+                content.CoverImageKey = result.CoverKey;
+            }
             _logger.LogInformation("Bundle yayına extract edildi: {Files} dosya, entry={Entry}", result.FileCount, result.EntryKey);
         }
         catch (Exception ex)

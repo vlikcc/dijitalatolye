@@ -73,7 +73,7 @@ public sealed class BundleExtractor
             // Tek dosya: doğrudan index.html olarak yerleştir.
             var key = $"{publishedPrefix}/index.html";
             await UploadAsync(publishedBucket, key, ms.ToArray(), GetContentType(".html"), ct);
-            return new ExtractResult(key, 1);
+            return new ExtractResult(key, 1, CoverKey: null);
         }
         if (ext != ".zip")
         {
@@ -84,6 +84,7 @@ public sealed class BundleExtractor
         using var zip = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: true);
         var fileCount = 0;
         var entryNorm = manifestEntry.Replace('\\', '/').TrimStart('/');
+        var uploaded = new List<(string RelativePath, long Length)>();
         foreach (var entry in zip.Entries)
         {
             if (string.IsNullOrEmpty(entry.Name)) continue; // klasör girdileri atla
@@ -98,11 +99,14 @@ public sealed class BundleExtractor
             var key = $"{publishedPrefix}/{rel}";
             var ct2 = GetContentType(Path.GetExtension(rel));
             await UploadAsync(publishedBucket, key, bytes, ct2, ct);
+            uploaded.Add((rel, bytes.LongLength));
             fileCount++;
         }
 
         var entryKey = $"{publishedPrefix}/{entryNorm}";
-        return new ExtractResult(entryKey, fileCount);
+        // Kapak paketle birlikte yayına açılan dosyalardan seçilir (ayrı yükleme yok).
+        var cover = CoverPicker.Pick(uploaded);
+        return new ExtractResult(entryKey, fileCount, cover is null ? null : $"{publishedPrefix}/{cover}");
     }
 
     /// <summary>Tek dosyayı public-read bucket'a yazar (AI Stüdyo önizlemeleri: studio-preview/{oturum}/{tur}/index.html).</summary>
@@ -146,4 +150,5 @@ public sealed class BundleExtractor
         ContentTypes.TryGetValue(ext, out var v) ? v : "application/octet-stream";
 }
 
-public sealed record ExtractResult(string EntryKey, int FileCount);
+/// <param name="CoverKey">Paketten seçilen kapak görselinin yayın kovasındaki anahtarı; uygun görsel yoksa <c>null</c>.</param>
+public sealed record ExtractResult(string EntryKey, int FileCount, string? CoverKey);

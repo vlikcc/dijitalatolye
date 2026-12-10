@@ -171,6 +171,9 @@ public static class ContentEndpoints
                     UpdatedAt = c.UpdatedAtUtc,
                     UpdatedAtUtc = c.UpdatedAtUtc,
                     CreatedAtUtc = c.CreatedAtUtc,
+                    // Kapak yalnızca yayındaki içerik için servis edilir (GET /contents/{id}/cover).
+                    HasCover = c.CoverImageBucket != null && c.CoverImageKey != null
+                        && (c.State == ContentState.Published || c.State == ContentState.Approved),
                 })
                 .ToListAsync(ct);
             return Results.Ok(items);

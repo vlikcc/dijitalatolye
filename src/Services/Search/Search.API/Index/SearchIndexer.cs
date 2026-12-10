@@ -132,7 +132,8 @@ public sealed class ElasticSearchIndexer : ISearchIndexer
                     .Date(d => d.PublishedAt)
                     .IntegerNumber(n => n.Views)
                     .IntegerNumber(n => n.Likes)
-                    .DoubleNumber(n => n.Popularity))), ct);
+                    .DoubleNumber(n => n.Popularity)
+                    .Boolean(b => b.HasCover))), ct);
 
         if (!resp.IsValidResponse)
             _logger.LogWarning("Index create failed: {Error}", resp.DebugInformation);

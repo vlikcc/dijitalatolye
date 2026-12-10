@@ -51,6 +51,41 @@ public static class PlayEndpoints
             return Results.Redirect(url);
         });
 
+        // Kapak görseli (katalog kartları). Yalnızca yayındaki içeriklerin kapağı herkese açıktır.
+        // Paketten seçilen kapaklar public-read yayın kovasındadır → doğrudan public URL; diğerleri kısa ömürlü imzalı URL.
+        group.MapGet("/{id:guid}/cover", async (
+            Guid id,
+            ContentDbContext db,
+            PlayPresignClient presign,
+            ContentMinioOptions minioOpts,
+            IConfiguration config,
+            CancellationToken ct) =>
+        {
+            var c = await db.Contents.AsNoTracking()
+                .Where(x => x.Id == id)
+                .Select(x => new { x.State, x.CoverImageBucket, x.CoverImageKey })
+                .FirstOrDefaultAsync(ct);
+            if (c is null || string.IsNullOrWhiteSpace(c.CoverImageBucket) || string.IsNullOrWhiteSpace(c.CoverImageKey))
+                return Results.NotFound();
+            if (c.State != ContentState.Published && c.State != ContentState.Approved)
+                return Results.NotFound();
+
+            var publishedBucket = config["Minio:BucketPublished"] ?? "dijitalatolye-content-published";
+            if (c.CoverImageBucket == publishedBucket)
+            {
+                var publicBase = string.IsNullOrWhiteSpace(minioOpts.PublicEndpoint)
+                    ? $"http://{minioOpts.Endpoint}"
+                    : minioOpts.PublicEndpoint.TrimEnd('/');
+                return Results.Redirect($"{publicBase}/{c.CoverImageBucket}/{c.CoverImageKey}");
+            }
+
+            var url = await presign.Client.PresignedGetObjectAsync(new PresignedGetObjectArgs()
+                .WithBucket(c.CoverImageBucket)
+                .WithObject(c.CoverImageKey)
+                .WithExpiry((int)TimeSpan.FromMinutes(15).TotalSeconds));
+            return Results.Redirect(url);
+        });
+
         return routes;
     }
 }

@@ -28,6 +28,7 @@ public sealed class ContentPublishedSearchConsumer : IConsumer<ContentPublishedV
             Tags = m.Tags,
             PublishedAt = m.PublishedAt,
             Popularity = 1.0,
+            HasCover = m.HasCover,
         };
         return _indexer.IndexAsync(doc, ctx.CancellationToken);
     }

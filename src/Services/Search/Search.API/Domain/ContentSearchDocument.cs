@@ -18,4 +18,6 @@ public sealed class ContentSearchDocument
     public int Views { get; set; }
     public int Likes { get; set; }
     public double Popularity { get; set; }
+    /// <summary>Kapak görseli var mı; görsel Content servisindeki GET /contents/{ContentId}/cover adresinden alınır.</summary>
+    public bool HasCover { get; set; }
 }
