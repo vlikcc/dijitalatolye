@@ -62,3 +62,11 @@ html {
 .view-manage h2 { font-size: 16px; margin: 0; color: #0b1460; font-weight: 800; }
 .view-manage p { margin: 0; font-size: 13px; }
 .view-manage .btn { justify-self: start; }
+
+/* Yükleme ekranı: örnek paket indirme kutusu */
+.sample-zip { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 14px 16px; border: 1px dashed #c7d2fe; border-radius: 12px; background: #f5f7ff; }
+.sample-zip b { font-size: 14px; color: #0b1460; }
+.sample-zip p { margin: 4px 0 0; font-size: 13px; }
+.sample-zip .btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.sample-zip .btn .ic { width: 16px; height: 16px; }
+@media (max-width: 640px) { .sample-zip { flex-direction: column; align-items: stretch; } .sample-zip .btn { justify-content: center; } }

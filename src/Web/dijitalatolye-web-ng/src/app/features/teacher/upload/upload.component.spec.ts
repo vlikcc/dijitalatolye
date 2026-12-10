@@ -93,6 +93,13 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(component.extraction()).toBeNull();
   });
 
+  it('örnek ZIP indirme bağlantısı gösterilir', () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.sample-zip a');
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute('href')).toBe('ornekler/kesir-karsilastirma.zip');
+    expect(link!.getAttribute('download')).toBe('kesir-karsilastirma.zip');
+  });
+
   it('izin verilmeyen uzantı reddedilir', () => {
     const f = new File(['x'], 'evil.exe', { type: 'application/octet-stream' });
     (component as any).handleFile(f);

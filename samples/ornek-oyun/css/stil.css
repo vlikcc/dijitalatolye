@@ -1,0 +1,98 @@
+:root {
+  --mavi: #2f5bea;
+  --mavi-koyu: #1e3fae;
+  --yesil: #1f9d55;
+  --kirmizi: #d64545;
+  --zemin: #f4f7ff;
+  --metin: #1d2433;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--metin);
+  background: linear-gradient(160deg, #e9efff, var(--zemin));
+  display: grid;
+  place-items: center;
+}
+
+.oyun {
+  width: min(720px, 94vw);
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(30, 63, 174, 0.12);
+  padding: 24px;
+}
+
+.ust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+h1 { margin: 0; font-size: 1.5rem; color: var(--mavi-koyu); }
+
+.durum { display: flex; gap: 16px; font-size: 1rem; }
+
+.ekran { text-align: center; }
+
+.aciklama, .soru, .sonuc { font-size: 1.2rem; margin: 12px 0 20px; }
+
+.dugme {
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--mavi);
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 28px;
+  cursor: pointer;
+}
+.dugme:hover { background: var(--mavi-koyu); }
+
+.secenekler {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.kart {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  background: #fff;
+  border: 3px solid #d9e1fb;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.kart:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--mavi); }
+.kart:disabled { cursor: default; }
+.kart.dogru { border-color: var(--yesil); background: #ebf8f1; }
+.kart.yanlis { border-color: var(--kirmizi); background: #fdeeee; }
+
+.kart svg { width: min(160px, 32vw); height: auto; }
+
+.kesir {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.kesir .cizgi { width: 2.2em; border-top: 3px solid currentColor; margin: 2px 0; }
+
+.geri-bildirim { min-height: 1.6em; font-size: 1.15rem; font-weight: 600; margin-top: 16px; }
+.geri-bildirim.dogru { color: var(--yesil); }
+.geri-bildirim.yanlis { color: var(--kirmizi); }

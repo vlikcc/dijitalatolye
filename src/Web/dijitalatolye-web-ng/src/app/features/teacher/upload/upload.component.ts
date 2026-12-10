@@ -96,6 +96,13 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
                 }
                 @if (uploadError()) { <p class="form-error" role="alert">{{ uploadError() }}</p> }
                 <p class="hint center">Maksimum dosya boyutu: ZIP {{ maxZipMb }} MB, HTML {{ maxHtmlMb }} MB.</p>
+                <div class="sample-zip">
+                  <div>
+                    <b>Paketi nasıl hazırlayacağınızdan emin değil misiniz?</b>
+                    <p class="muted">Örnek oyunu indirip inceleyin: manifest.json, kapak.png, CSS, JS ve ses dosyalarının ZIP içindeki yerleşimini gösterir. Doğrudan yükleyip akışı da deneyebilirsiniz.</p>
+                  </div>
+                  <a class="btn btn-outline btn-sm" [href]="sampleZipUrl" download="kesir-karsilastirma.zip"><svg daIcon="download"></svg> Örnek ZIP'i indir</a>
+                </div>
               </section>
             } @else {
               <div class="notice"><svg daIcon="sparkles"></svg> Aşağıdaki alanlar yapay zekâ tarafından dolduruldu (güven %{{ confidencePct() }}). Dosyanız yüklendi; dilediğiniz değişikliği yapıp gönderin.</div>
@@ -205,6 +212,8 @@ export class UploadComponent {
 
   readonly maxZipMb = MAX_ZIP_MB;
   readonly maxHtmlMb = MAX_HTML_MB;
+  /** Doğrulamadan geçen örnek paket (samples/ornek-oyun → scripts/build-sample-game.py). */
+  readonly sampleZipUrl = 'ornekler/kesir-karsilastirma.zip';
 
   // Dersler Catalog'tan yüklenir; yüklenene kadar (ve hata halinde) makul bir fallback gösterilir.
   readonly catalogSubjects = signal<string[]>(['Matematik', 'Türkçe', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce']);

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kesir Karşılaştırma</title>
+  <!-- Tüm dosyalar ZIP içinde, göreli yollarla bağlanır. Dış siteden kaynak kullanılmaz. -->
+  <link rel="stylesheet" href="css/stil.css" />
+</head>
+<body>
+  <main class="oyun">
+    <header class="ust">
+      <h1>Kesir Karşılaştırma</h1>
+      <div class="durum">
+        <span>Soru <b id="soru-no">1</b> / <b id="soru-toplam">10</b></span>
+        <span>Puan <b id="puan">0</b></span>
+      </div>
+    </header>
+
+    <section id="ekran-baslangic" class="ekran">
+      <p class="aciklama">İki kesirden <b>büyük olanı</b> seç. Pastaların ne kadarının boyalı olduğuna bakmak sana yardım edebilir.</p>
+      <button type="button" class="dugme" id="basla">Oyuna Başla</button>
+    </section>
+
+    <section id="ekran-soru" class="ekran" hidden>
+      <p class="soru">Hangisi daha büyük?</p>
+      <div class="secenekler">
+        <button type="button" class="kart" data-taraf="sol" aria-label="Sol kesir"></button>
+        <button type="button" class="kart" data-taraf="sag" aria-label="Sağ kesir"></button>
+      </div>
+      <p id="geri-bildirim" class="geri-bildirim" aria-live="polite"></p>
+    </section>
+
+    <section id="ekran-son" class="ekran" hidden>
+      <p class="sonuc">Tebrikler! <b id="dogru-sayisi">0</b> soruyu doğru bildin.</p>
+      <button type="button" class="dugme" id="tekrar">Tekrar Oyna</button>
+    </section>
+  </main>
+
+  <audio id="ses-dogru" src="ses/dogru.wav" preload="auto"></audio>
+  <audio id="ses-yanlis" src="ses/yanlis.wav" preload="auto"></audio>
+
+  <!-- İsteğe bağlı: platform SDK'sı ilerleme ve puanı öğretmen paneline bildirir.
+       Platformda yayınlanınca bulunur; bilgisayarınızda açtığınızda yüklenmez, oyun yine çalışır. -->
+  <script src="/da-sdk.js"></script>
+  <script src="js/oyun.js"></script>
+</body>
+</html>

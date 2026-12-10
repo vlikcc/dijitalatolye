@@ -1,0 +1,7 @@
+{
+  "entry": "index.html",
+  "title": "Kesir Karşılaştırma",
+  "version": "1.0.0",
+  "author": "Dijital Atölye",
+  "description": "5. sınıf öğrencileri için iki kesirden büyük olanı bulma oyunu. Örnek paket: manifest.json, kapak, CSS, JS ve ses dosyalarının ZIP içinde nasıl düzenleneceğini gösterir."
+}
