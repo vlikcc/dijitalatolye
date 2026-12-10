@@ -3,10 +3,11 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '@core/api/api.service';
 import { AuthStore } from '@core/auth/auth.store';
+import { AuthSession } from '@core/auth/auth-session.service';
 import { AuthSessionResponse, LoginRequest } from '@core/api/contracts';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { ToastService } from '@shared/ui/toast.service';
-import { extractApiError, startGoogleSignIn } from '../auth-helpers';
+import { externalSignInError, extractApiError, startExternalSignIn } from '../auth-helpers';
 
 /** Prototipteki PublicPages.login — "Dijital Atölye’ye Hoş Geldiniz!" giriş ekranı. */
 @Component({
@@ -139,7 +140,7 @@ import { extractApiError, startGoogleSignIn } from '../auth-helpers';
                   </svg>
                   <span>Google ile Giriş Yap</span>
                 </button>
-                <button type="button" class="reg-social-btn" (click)="soon('Microsoft')">
+                <button type="button" class="reg-social-btn" (click)="microsoft()">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="2" y="2" width="9.2" height="9.2" fill="#F25022"/>
                     <rect x="12.8" y="2" width="9.2" height="9.2" fill="#7FBA00"/>
@@ -163,6 +164,7 @@ export class LoginComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly session = inject(AuthSession);
 
   email = '';
   password = '';
@@ -171,9 +173,30 @@ export class LoginComponent {
   readonly error = signal<string | null>(null);
 
   constructor() {
-    if (this.route.snapshot.queryParamMap.get('registered')) {
+    const qp = this.route.snapshot.queryParamMap;
+    if (qp.get('registered')) {
       this.toast.show('Hesabınız oluşturuldu. E-posta adresinizi doğruladıktan sonra giriş yapabilirsiniz.', 'success');
     }
+    const external = qp.get('external');
+    if (external === 'success') {
+      this.completeExternal();
+    } else if (external) {
+      this.error.set(externalSignInError(external, qp.get('provider'), qp.get('reason')));
+    }
+  }
+
+  /** Google/Microsoft dönüşü: sunucu refresh çerezini yazdı; access token alınıp kullanıcı içeri alınır. */
+  private completeExternal(): void {
+    this.loading.set(true);
+    this.session.refresh().subscribe((token) => {
+      this.loading.set(false);
+      if (!token) {
+        this.error.set(externalSignInError('error', this.route.snapshot.queryParamMap.get('provider'), null));
+        return;
+      }
+      this.toast.show('Hoş geldiniz!', 'success');
+      this.navigateAfterLogin();
+    });
   }
 
   onSubmit(): void {
@@ -185,13 +208,7 @@ export class LoginComponent {
       next: (data) => {
         this.auth.setSession(data.accessToken, data.roles, this.email);
         this.toast.show('Hoş geldiniz!', 'success');
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-        const roles = this.auth.roles();
-        if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) this.router.navigateByUrl(returnUrl);
-        else if (roles.some((r) => ['Admin', 'SuperAdmin'].includes(r))) this.router.navigate(['/admin']);
-        else if (roles.includes('Editor')) this.router.navigate(['/editor/queue']);
-        else if (roles.includes('Student')) this.router.navigate(['/']);
-        else this.router.navigate(['/teacher/contents/new']);
+        this.navigateAfterLogin();
       },
       error: (err) => {
         this.error.set(extractApiError(err) ?? 'Giriş başarısız. E-posta veya şifre hatalı olabilir.');
@@ -201,7 +218,17 @@ export class LoginComponent {
     });
   }
 
-  google(): void { startGoogleSignIn(); }
+  private navigateAfterLogin(): void {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    const roles = this.auth.roles();
+    if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) this.router.navigateByUrl(returnUrl);
+    else if (roles.some((r) => ['Admin', 'SuperAdmin'].includes(r))) this.router.navigate(['/admin']);
+    else if (roles.includes('Editor')) this.router.navigate(['/editor/queue']);
+    else if (roles.includes('Student')) this.router.navigate(['/']);
+    else this.router.navigate(['/teacher/contents/new']);
+  }
 
-  soon(provider: string): void { this.toast.show(`${provider} ile giriş yakında aktif olacaktır.`, 'info'); }
+  google(): void { startExternalSignIn('google'); }
+
+  microsoft(): void { startExternalSignIn('microsoft'); }
 }

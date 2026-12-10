@@ -316,6 +316,9 @@ services:
       JwtIssuer__RefreshTokenLifetime: ${JWT_REFRESH_LIFETIME:-14.00:00:00}
       OAuth__Google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
       OAuth__Google__ClientSecret: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      OAuth__Microsoft__ClientId: ${MICROSOFT_OAUTH_CLIENT_ID:-}
+      OAuth__Microsoft__ClientSecret: ${MICROSOFT_OAUTH_CLIENT_SECRET:-}
+      OAuth__PublicBaseUrl: https://${PUBLIC_DOMAIN:-localhost}
       # Ilk admin: prod'da yalnizca ikisi de doluysa olusturulur (sifre >= 12 karakter)
       Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
@@ -407,12 +410,12 @@ services:
       Minio__UseSsl: "false"
       Minio__PublicEndpoint: ${MINIO_PUBLIC_ENDPOINT:-https://${PUBLIC_DOMAIN:-localhost}/cdn}
       Catalog__BaseUrl: http://catalog:8080
-      AiExtraction__DeepSeek__ApiKey: ${DEEPSEEK_API_KEY:-}
-      AiExtraction__DeepSeek__Endpoint: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}/v1
-      AiExtraction__DeepSeek__Model: ${DEEPSEEK_MODEL:-deepseek-chat}
       AiExtraction__Provider: ${AI_EXTRACTION_PROVIDER:-gemini}
       AiExtraction__Gemini__ApiKey: ${GEMINI_API_KEY:-}
       AiExtraction__Gemini__Models: ${GEMINI_EXTRACTION_MODELS:-gemini-3.8-flash,gemini-3.6-flash}
+      AiExtraction__DeepSeek__ApiKey: ${DEEPSEEK_API_KEY:-}
+      AiExtraction__DeepSeek__Endpoint: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}/v1
+      AiExtraction__DeepSeek__Model: ${DEEPSEEK_MODEL:-deepseek-chat}
       AiStudio__Evren__BaseUrl: ${EVREN_BASE_URL:-https://evren-llmapi.ssyz.org.tr/v1}
       AiStudio__Evren__PlatformApiKey: ${EVREN_API_KEY:-}
       AiStudio__Evren__DefaultModel: ${EVREN_MODEL:-qwen3.8-flash-next}

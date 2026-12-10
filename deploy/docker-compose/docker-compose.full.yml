@@ -197,6 +197,11 @@ services:
       JwtIssuer__SigningKey: ${JWT_SIGNING_KEY}
       JwtIssuer__AccessTokenLifetime: "01:00:00"
       JwtIssuer__RefreshTokenLifetime: "14.00:00:00"
+      OAuth__Google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      OAuth__Google__ClientSecret: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      OAuth__Microsoft__ClientId: ${MICROSOFT_OAUTH_CLIENT_ID:-}
+      OAuth__Microsoft__ClientSecret: ${MICROSOFT_OAUTH_CLIENT_SECRET:-}
+      OAuth__PublicBaseUrl: ${OAUTH_PUBLIC_BASE_URL:-http://localhost:8080}
     expose: ["8080"]
     ports:
       - "5001:8080"
@@ -283,14 +288,14 @@ services:
       Minio__UseSsl: "false"
       Minio__PublicEndpoint: http://localhost:9000
       Catalog__BaseUrl: http://catalog:8080
+      AiExtraction__Provider: ${AI_EXTRACTION_PROVIDER:-gemini}
+      AiExtraction__Gemini__ApiKey: ${GEMINI_API_KEY:-}
+      AiExtraction__Gemini__Models: ${GEMINI_EXTRACTION_MODELS:-gemini-3.8-flash,gemini-3.6-flash}
       AiExtraction__DeepSeek__ApiKey: ${DEEPSEEK_API_KEY:-}
       AiExtraction__DeepSeek__Endpoint: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}/v1
       AiExtraction__DeepSeek__Model: ${DEEPSEEK_MODEL:-deepseek-chat}
       AiStudio__Evren__BaseUrl: ${EVREN_BASE_URL:-https://evren-llmapi.ssyz.org.tr/v1}
       AiStudio__Evren__PlatformApiKey: ${EVREN_API_KEY:-}
-      AiExtraction__Provider: ${AI_EXTRACTION_PROVIDER:-gemini}
-      AiExtraction__Gemini__ApiKey: ${GEMINI_API_KEY:-}
-      AiExtraction__Gemini__Models: ${GEMINI_EXTRACTION_MODELS:-gemini-3.8-flash,gemini-3.6-flash}
       AiStudio__Evren__DefaultModel: ${EVREN_MODEL:-qwen3.8-flash-next}
       AiStudio__Evren__DailyGenerationsPerUser: ${EVREN_DAILY_GENERATIONS_PER_USER:-20}
       DataProtection__KeysPath: /app/dp-keys

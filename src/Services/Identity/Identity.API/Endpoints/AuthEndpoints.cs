@@ -10,6 +10,8 @@ using DijitalAtolye.Identity.Domain.Entities;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
+using DijitalAtolye.Identity.Infrastructure;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -171,14 +173,20 @@ public static class AuthEndpoints
         }).Produces(StatusCodes.Status204NoContent)
           .WithName("Logout");
 
-        auth.MapGet("/google", (HttpContext http) =>
+        // Dış giriş: /auth/{sağlayıcı} → sağlayıcı → /auth/{sağlayıcı}/signin (doğrulayıcı) → /auth/{sağlayıcı}/complete.
+        foreach (var provider in ExternalProviders)
         {
-            var props = new AuthenticationProperties { RedirectUri = "/auth/google/callback" };
-            return Results.Challenge(props, [GoogleDefaults.AuthenticationScheme]);
-        }).WithName("GoogleLogin");
-
-        auth.MapGet("/google/callback", GoogleCallbackAsync)
-            .WithName("GoogleCallback");
+            auth.MapGet($"/{provider.Key}", (HttpContext http, [FromServices] ExternalAuthProviders enabled) =>
+                    StartExternal(http, enabled, provider))
+                .WithName($"{provider.Display}Login");
+            auth.MapGet($"/{provider.Key}/complete", (
+                    HttpContext http,
+                    [FromServices] UserManager<ApplicationUser> userManager,
+                    [FromServices] ITokenIssuer tokenIssuer,
+                    [FromServices] IAuditLogger audit,
+                    CancellationToken ct) => CompleteExternalAsync(http, provider, userManager, tokenIssuer, audit, ct))
+                .WithName($"{provider.Display}Complete");
+        }
 
         var twoFactor = auth.MapGroup("/2fa").RequireAuthorization();
 
@@ -237,67 +245,97 @@ public static class AuthEndpoints
         return routes;
     }
 
-    private static async Task<IResult> GoogleCallbackAsync(
+    /// <param name="Key">URL anahtarı (google | microsoft).</param>
+    /// <param name="Scheme">Kimlik doğrulama şeması.</param>
+    /// <param name="AutoLinkByEmail">
+    /// Aynı e-postalı mevcut hesaba otomatik bağlansın mı. Yalnızca e-postayı doğrulayan sağlayıcıda açıktır;
+    /// Microsoft iş/okul hesaplarında e-posta kurum yöneticisince serbestçe atanabildiği için kapalıdır (hesap ele geçirme riski).
+    /// </param>
+    internal sealed record ExternalProvider(string Key, string Scheme, string Display, bool AutoLinkByEmail);
+
+    internal static readonly ExternalProvider[] ExternalProviders =
+    [
+        new("google", GoogleDefaults.AuthenticationScheme, "Google", AutoLinkByEmail: true),
+        new("microsoft", MicrosoftAccountDefaults.AuthenticationScheme, "Microsoft", AutoLinkByEmail: false),
+    ];
+
+    /// <summary>SPA'daki giriş sayfasına sonuçla döner (göreli adres: tarayıcının gördüğü site kökü).</summary>
+    internal static IResult BackToLogin(string result, ExternalProvider provider, string? reason = null) =>
+        Results.Redirect($"/login?external={result}&provider={provider.Key}" + (reason is null ? "" : $"&reason={reason}"));
+
+    private static IResult StartExternal(HttpContext http, ExternalAuthProviders enabled, ExternalProvider provider)
+    {
+        var configured = provider.Key == "google" ? enabled.Google : enabled.Microsoft;
+        if (!configured)
+        {
+            return BackToLogin("unavailable", provider);
+        }
+        // Tamamlama adresi tarayıcının gördüğü yolla (ön ek dahil) verilir; doğrulayıcının dönüş yolundan farklıdır.
+        var props = new AuthenticationProperties { RedirectUri = $"{http.Request.PathBase}/auth/{provider.Key}/complete" };
+        return Results.Challenge(props, [provider.Scheme]);
+    }
+
+    private static async Task<IResult> CompleteExternalAsync(
         HttpContext http,
-        [FromServices] UserManager<ApplicationUser> userManager,
-        [FromServices] ITokenIssuer tokenIssuer,
-        [FromServices] IAuditLogger audit,
+        ExternalProvider provider,
+        UserManager<ApplicationUser> userManager,
+        ITokenIssuer tokenIssuer,
+        IAuditLogger audit,
         CancellationToken ct)
     {
-        var authResult = await http.AuthenticateAsync(GoogleDefaults.AuthenticationScheme);
-        if (!authResult.Succeeded || authResult.Principal is null)
+        var authResult = await http.AuthenticateAsync(ExternalAuthProviders.CookieScheme);
+        // Dış çerez tek kullanımlıktır; sonuç ne olursa olsun silinir.
+        await http.SignOutAsync(ExternalAuthProviders.CookieScheme);
+        if (!authResult.Succeeded || authResult.Principal is null
+            || !string.Equals(authResult.Principal.Identity?.AuthenticationType, provider.Scheme, StringComparison.Ordinal))
         {
-            return Results.Unauthorized();
+            return BackToLogin("error", provider, "failed");
         }
 
-        var email = authResult.Principal.FindFirstValue(ClaimTypes.Email)
-            ?? authResult.Principal.FindFirstValue("email");
-        if (string.IsNullOrWhiteSpace(email))
+        var principal = authResult.Principal;
+        var email = principal.FindFirstValue(ClaimTypes.Email) ?? principal.FindFirstValue("email");
+        var subject = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? principal.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(subject))
         {
-            return Results.Problem(
-                title: "Google girişi başarısız",
-                detail: "Google hesabından e-posta alınamadı.",
-                statusCode: StatusCodes.Status400BadRequest);
+            return BackToLogin("error", provider, "no-email");
         }
+        var displayName = principal.FindFirstValue(ClaimTypes.Name) ?? principal.FindFirstValue("name") ?? email;
 
-        var displayName = authResult.Principal.FindFirstValue(ClaimTypes.Name)
-            ?? authResult.Principal.FindFirstValue("name")
-            ?? email;
-
-        var googleSubject = authResult.Principal.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? authResult.Principal.FindFirstValue("sub");
-
-        var user = await userManager.FindByEmailAsync(email);
+        // Önce bu sağlayıcı hesabına bağlı kullanıcı; yoksa e-posta ile eşleşme / yeni hesap.
+        var user = await userManager.FindByLoginAsync(provider.Scheme, subject);
         if (user is null)
         {
-            user = new ApplicationUser
+            var byEmail = await userManager.FindByEmailAsync(email);
+            if (byEmail is not null && !provider.AutoLinkByEmail)
             {
-                UserName = email,
-                Email = email,
-                DisplayName = displayName,
-                EmailConfirmed = true,
-            };
-
-            var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-            var create = await userManager.CreateAsync(user, randomPassword);
-            if (!create.Succeeded)
-            {
-                return Results.Problem(
-                    title: "Hesap oluşturulamadı",
-                    detail: string.Join("; ", create.Errors.Select(e => e.Description)),
-                    statusCode: StatusCodes.Status400BadRequest);
+                return BackToLogin("error", provider, "exists");
             }
 
-            await userManager.AddToRoleAsync(user, Roles.Student);
+            user = byEmail;
+            if (user is null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = email,
+                    Email = email,
+                    DisplayName = displayName,
+                    EmailConfirmed = true,
+                };
+                var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+                var create = await userManager.CreateAsync(user, randomPassword);
+                if (!create.Succeeded)
+                {
+                    return BackToLogin("error", provider, "create");
+                }
+                await userManager.AddToRoleAsync(user, Roles.Student);
+            }
+
+            await userManager.AddLoginAsync(user, new UserLoginInfo(provider.Scheme, subject, provider.Display));
         }
 
-        if (!string.IsNullOrWhiteSpace(googleSubject))
+        if (await userManager.IsLockedOutAsync(user))
         {
-            var loginInfo = new UserLoginInfo(GoogleDefaults.AuthenticationScheme, googleSubject, "Google");
-            if (await userManager.FindByLoginAsync(loginInfo.LoginProvider, loginInfo.ProviderKey) is null)
-            {
-                await userManager.AddLoginAsync(user, loginInfo);
-            }
+            return BackToLogin("error", provider, "locked");
         }
 
         user.LastLoginAtUtc = DateTime.UtcNow;
@@ -311,14 +349,12 @@ public static class AuthEndpoints
             AuditActions.Login,
             entityType: "User",
             entityId: user.Id.ToString(),
-            payload: new { email, provider = "google", ip },
+            payload: new { email, provider = provider.Key, ip },
             ct: ct);
 
-        await http.SignOutAsync(GoogleDefaults.AuthenticationScheme);
-        // Tarayıcı navigasyonu: token'ları gövdede göstermek yerine çereze yaz ve SPA'ya dön;
-        // SPA açılışta /api/auth/refresh ile access token alır.
+        // Token gövdede gösterilmez: refresh token HttpOnly çereze yazılır; SPA giriş sayfasında /api/auth/refresh çağırır.
         RefreshTokenCookie.Append(http, pair);
-        return Results.Redirect("/");
+        return BackToLogin("success", provider);
     }
 }
 

@@ -3,10 +3,9 @@ import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '@core/api/api.service';
 import { IconDirective } from '@shared/ui/icon.directive';
-import { ToastService } from '@shared/ui/toast.service';
 import { LegalModalComponent } from '@features/public/legal/legal-modal.component';
 import { LegalKey } from '@features/public/legal/legal-docs';
-import { extractApiError, startGoogleSignIn } from '../auth-helpers';
+import { extractApiError, startExternalSignIn } from '../auth-helpers';
 
 /** Prototipteki PublicPages.register — kayıt ekranı. */
 @Component({
@@ -123,7 +122,7 @@ import { extractApiError, startGoogleSignIn } from '../auth-helpers';
                   </svg>
                   <span>Google ile Devam Et</span>
                 </button>
-                <button type="button" class="reg-social-btn" (click)="soon('Microsoft')">
+                <button type="button" class="reg-social-btn" (click)="microsoft()">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <rect x="2" y="2" width="9.2" height="9.2" fill="#F25022"/>
                     <rect x="12.8" y="2" width="9.2" height="9.2" fill="#7FBA00"/>
@@ -144,7 +143,6 @@ import { extractApiError, startGoogleSignIn } from '../auth-helpers';
 export class RegisterComponent {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
 
   fullName = '';
   email = '';
@@ -183,9 +181,9 @@ export class RegisterComponent {
     });
   }
 
-  google(): void { startGoogleSignIn(); }
+  google(): void { startExternalSignIn('google'); }
 
-  soon(provider: string): void { this.toast.show(`${provider} ile giriş yakında aktif olacaktır.`, 'info'); }
+  microsoft(): void { startExternalSignIn('microsoft'); }
 
   private fail(msg: string): void { this.error.set(msg); }
 }

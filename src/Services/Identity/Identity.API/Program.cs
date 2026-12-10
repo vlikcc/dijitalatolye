@@ -38,7 +38,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUserAccessor>();
 builder.Services.AddDijitalAtolyeJwtAuth(builder.Configuration);
-builder.Services.AddIdentityGoogleAuth(builder.Configuration);
+builder.Services.AddIdentityExternalAuth(builder.Configuration);
 builder.Services.AddDijitalAtolyeAudit(builder.Configuration, serviceName: "identity");
 
 builder.Services.AddRateLimiter(options =>
@@ -70,6 +70,8 @@ if (!builder.Environment.IsEnvironment("Testing"))
 var app = builder.Build();
 
 app.UseDijitalAtolyeServiceDefaults();
+// Dış giriş (Google/Microsoft) istekleri ağ geçidi arkasında tarayıcının gördüğü adrese uyarlanır.
+app.UseExternalAuthForwarding(app.Configuration);
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

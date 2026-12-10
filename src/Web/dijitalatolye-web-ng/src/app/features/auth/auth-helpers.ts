@@ -4,7 +4,26 @@ export function extractApiError(err: unknown): string | null {
   return r?.detail ?? r?.title ?? r?.message ?? null;
 }
 
-/** Google ile giriş: Identity servisindeki OAuth akışını başlatır (/api/auth/google). */
-export function startGoogleSignIn(): void {
-  window.location.href = '/api/auth/google';
+export type ExternalProvider = 'google' | 'microsoft';
+
+/**
+ * Google / Microsoft ile giriş: Identity servisindeki OAuth akışını başlatır. Akış bittiğinde sunucu
+ * refresh token'ı HttpOnly çereze yazar ve tarayıcıyı /login?external=… adresine döndürür.
+ */
+export function startExternalSignIn(provider: ExternalProvider): void {
+  window.location.href = `/api/auth/${provider}`;
+}
+
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', microsoft: 'Microsoft' };
+
+/** /login?external=… dönüşündeki hata için kullanıcı mesajı. */
+export function externalSignInError(result: string, provider: string | null, reason: string | null): string {
+  const name = PROVIDER_NAMES[provider ?? ''] ?? 'Dış hesap';
+  if (result === 'unavailable') return `${name} ile giriş henüz yapılandırılmadı. Lütfen e-posta ve şifrenizle giriş yapın.`;
+  switch (reason) {
+    case 'exists': return `Bu e-posta adresiyle kayıtlı bir hesap var. Lütfen e-posta ve şifrenizle giriş yapın.`;
+    case 'no-email': return `${name} hesabınızdan e-posta adresi alınamadı.`;
+    case 'locked': return 'Hesabınız geçici olarak kilitlendi. Lütfen daha sonra tekrar deneyin.';
+    default: return `${name} ile giriş tamamlanamadı. Lütfen tekrar deneyin.`;
+  }
 }

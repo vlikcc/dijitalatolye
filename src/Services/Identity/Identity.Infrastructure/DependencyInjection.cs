@@ -4,7 +4,10 @@ using DijitalAtolye.Identity.Application.Auth.Tokens;
 using DijitalAtolye.Identity.Domain.Entities;
 using DijitalAtolye.Identity.Infrastructure.Auth;
 using DijitalAtolye.Identity.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Authentication.MicrosoftAccount;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -62,28 +65,68 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Google OAuth handler'ını mevcut authentication pipeline'a ekler.
-    /// ClientId/Secret yoksa social login devre dışı kalır.
+    /// Google ve Microsoft ile giriş. Sağlayıcı yalnızca ClientId/Secret verildiyse kaydedilir.
+    /// Dış giriş sonucu kısa ömürlü bir çerezde (<see cref="ExternalAuthProviders.CookieScheme"/>) tutulur;
+    /// tamamlama uç noktası onu okuyup platform oturumunu (refresh token çerezi) açar ve çerezi siler.
     /// </summary>
-    public static IServiceCollection AddIdentityGoogleAuth(
+    public static IServiceCollection AddIdentityExternalAuth(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var clientId = configuration["OAuth:Google:ClientId"];
-        var clientSecret = configuration["OAuth:Google:ClientSecret"];
-        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+        var google = ReadClient(configuration, "Google");
+        var microsoft = ReadClient(configuration, "Microsoft");
+        services.AddSingleton(new ExternalAuthProviders(google is not null, microsoft is not null));
+        if (google is null && microsoft is null)
         {
             return services;
         }
 
-        services.AddAuthentication()
-            .AddGoogle(GoogleDefaults.AuthenticationScheme, options =>
+        var auth = services.AddAuthentication()
+            .AddCookie(ExternalAuthProviders.CookieScheme, o =>
             {
-                options.ClientId = clientId;
-                options.ClientSecret = clientSecret;
-                options.CallbackPath = "/auth/google/callback";
+                o.Cookie.Name = "da.external";
+                o.Cookie.HttpOnly = true;
+                o.Cookie.SameSite = SameSiteMode.Lax;
+                o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                o.ExpireTimeSpan = TimeSpan.FromMinutes(10);
             });
+
+        if (google is not null)
+        {
+            auth.AddGoogle(GoogleDefaults.AuthenticationScheme, o =>
+            {
+                o.ClientId = google.Value.Id;
+                o.ClientSecret = google.Value.Secret;
+                o.SignInScheme = ExternalAuthProviders.CookieScheme;
+                // Sağlayıcının döndüğü adres; tamamlama uç noktasıyla (…/complete) AYNI olmamalı.
+                o.CallbackPath = "/auth/google/signin";
+            });
+        }
+
+        if (microsoft is not null)
+        {
+            auth.AddMicrosoftAccount(MicrosoftAccountDefaults.AuthenticationScheme, o =>
+            {
+                o.ClientId = microsoft.Value.Id;
+                o.ClientSecret = microsoft.Value.Secret;
+                o.SignInScheme = ExternalAuthProviders.CookieScheme;
+                o.CallbackPath = "/auth/microsoft/signin";
+            });
+        }
 
         return services;
     }
+
+    private static (string Id, string Secret)? ReadClient(IConfiguration configuration, string provider)
+    {
+        var id = configuration[$"OAuth:{provider}:ClientId"];
+        var secret = configuration[$"OAuth:{provider}:ClientSecret"];
+        return string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(secret) ? null : (id, secret);
+    }
+}
+
+/// <summary>Hangi dış giriş sağlayıcılarının yapılandırıldığı (uç noktalar yapılandırılmamış sağlayıcıyı nazikçe reddeder).</summary>
+public sealed record ExternalAuthProviders(bool Google, bool Microsoft)
+{
+    public const string CookieScheme = "External";
 }
