@@ -677,7 +677,8 @@ services:
     <<: *default-logging
   guard-web:
     networks: [internal]
-    mem_limit: 768m
+    # Ana siteden gelen paket govdesi (500 MB'a kadar) HMAC dogrulamasi icin bellege alinir.
+    mem_limit: 1536m
     <<: [*restart, *default-logging]
   guard-worker-scan:
     networks: [internal]

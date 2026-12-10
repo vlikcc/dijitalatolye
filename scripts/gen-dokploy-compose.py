@@ -101,12 +101,34 @@ def transform(c: dict) -> dict:
     caddy.setdefault("labels", {})["dijitalatolye.caddy-config-sha256"] = caddy_config_hash()
     caddy.get("environment", {}).pop("ACME_EMAIL", None)
 
+    # Guard servisleri de ./guard altindaki ayar dosyalarini (nginx conf, Django ayari, politika) bind
+    # mount ile alir; ayni sebeple dosya hash'i etiket olarak eklenir ki degisince container yenilensin
+    # (aksi halde guard-nginx eski client_max_body_size, guard-web eski Django ayariyla calisir).
+    guard_hash = dir_hash(os.path.join(COMPOSE_DIR, "guard"))
+    for svc in services.values():
+        if any(v.get("type") == "bind" and str(v.get("source", "")).startswith("./guard/")
+               for v in svc.get("volumes", []) or []):
+            svc.setdefault("labels", {})["dijitalatolye.guard-config-sha256"] = guard_hash
+
     networks = {k: {key: val for key, val in v.items() if key != "name"} for k, v in c.get("networks", {}).items()}
     used_volumes = {
         v["source"] for s in services.values() for v in s.get("volumes", []) or [] if v.get("type") == "volume"
     }
     volumes = {k: {} for k in c.get("volumes", {}) if k in used_volumes}
     return {"services": services, "networks": networks, "volumes": volumes}
+
+
+def dir_hash(path: str) -> str:
+    """Klasordeki tum dosyalarin (alt klasorler dahil, sirali) icerik hash'i."""
+    h = hashlib.sha256()
+    for root, dirs, files in os.walk(path):
+        dirs.sort()
+        for name in sorted(files):
+            full = os.path.join(root, name)
+            h.update(os.path.relpath(full, path).encode())
+            with open(full, "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()[:16]
 
 
 def caddy_config_hash() -> str:

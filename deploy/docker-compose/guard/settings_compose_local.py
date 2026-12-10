@@ -14,3 +14,9 @@ SECURE_SSL_REDIRECT = False
 SECURE_HSTS_SECONDS = 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 SECURE_HSTS_PRELOAD = False
+
+# Ana siteden gelen yuklemeler: HmacIngestPermission imzayi dogrulamak icin request.body'yi okur.
+# Django bu siniri request.body'de dosya dahil TUM govdeye uygular; imajdaki 5 MB yuzunden 5 MB'tan
+# buyuk her paket 400 (RequestDataTooBig) ile reddediliyordu. Paket siniri (GUARD_MAX_UPLOAD_BYTES)
+# + multipart payi kadar izin ver. Govde bellege alindigi icin guard-web bellek siniri buna gore ayarli.
+DATA_UPLOAD_MAX_MEMORY_SIZE = GUARD_MAX_UPLOAD_BYTES + 16 * 1024 * 1024  # noqa: F405
