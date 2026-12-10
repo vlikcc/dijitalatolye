@@ -60,11 +60,26 @@ builder.Services.AddHttpClient<DijitalAtolye.Content.API.AiExtraction.ICatalogOu
     c.Timeout = TimeSpan.FromSeconds(10);
 });
 
-builder.Services.AddHttpClient<DijitalAtolye.Content.API.AiExtraction.IContentMetadataExtractor,
-                              DijitalAtolye.Content.API.AiExtraction.DeepSeekMetadataExtractor>(c =>
+// Yükleme ekranındaki metadata önerisi: AiExtraction:Provider = gemini (varsayılan) | deepseek.
+builder.Services.Configure<DijitalAtolye.Content.API.AiExtraction.GeminiExtractorOptions>(
+    builder.Configuration.GetSection("AiExtraction:Gemini"));
+if (string.Equals(builder.Configuration["AiExtraction:Provider"] ?? "gemini", "deepseek", StringComparison.OrdinalIgnoreCase))
 {
-    c.Timeout = TimeSpan.FromSeconds(60);
-});
+    builder.Services.AddHttpClient<DijitalAtolye.Content.API.AiExtraction.IContentMetadataExtractor,
+                                  DijitalAtolye.Content.API.AiExtraction.DeepSeekMetadataExtractor>(c =>
+    {
+        c.Timeout = TimeSpan.FromSeconds(60);
+    });
+}
+else
+{
+    // İki aşamalı çağrı ve model yedeklemesi için daha geniş süre.
+    builder.Services.AddHttpClient<DijitalAtolye.Content.API.AiExtraction.IContentMetadataExtractor,
+                                  DijitalAtolye.Content.API.AiExtraction.GeminiMetadataExtractor>(c =>
+    {
+        c.Timeout = TimeSpan.FromSeconds(90);
+    });
+}
 
 // AI Oyun Stüdyosu (EVREN LLM). Kullanıcı anahtarları DataProtection ile şifrelenir; anahtarlar kalıcı
 // değilse container yeniden başlatıldığında kayıtlı anahtarlar çözülemez.

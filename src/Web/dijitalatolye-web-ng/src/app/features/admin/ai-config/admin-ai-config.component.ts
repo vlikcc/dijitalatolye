@@ -17,9 +17,9 @@ import { RouterLink } from '@angular/router';
         <section class="bg-surface border border-line/10 rounded-lg p-5">
           <h2 class="font-semibold mb-3">Aktif LLM Sağlayıcı</h2>
           <div class="space-y-2 text-sm">
-            <div class="flex justify-between"><span class="text-muted">Birincil</span><span class="font-medium">DeepSeek Chat</span></div>
-            <div class="flex justify-between"><span class="text-muted">Fallback</span><span class="font-medium text-dim">Yapılandırılmadı</span></div>
-            <div class="flex justify-between"><span class="text-muted">Max Token</span><span class="font-medium">2048</span></div>
+            <div class="flex justify-between"><span class="text-muted">Birincil</span><span class="font-medium">Google Gemini · gemini-3.8-flash</span></div>
+            <div class="flex justify-between"><span class="text-muted">Fallback</span><span class="font-medium">gemini-3.6-flash</span></div>
+            <div class="flex justify-between"><span class="text-muted">Max Token</span><span class="font-medium">8192 (düşünme: low)</span></div>
           </div>
         </section>
 
@@ -37,7 +37,7 @@ import { RouterLink } from '@angular/router';
           <h2 class="font-semibold mb-3">Prompt Şablonları</h2>
           <p class="text-sm text-dim">
             AI moderasyon ve metadata extraction prompt şablonları <code class="bg-panel px-1 rounded">PromptTemplates.cs</code> ve
-            <code class="bg-panel px-1 rounded">DeepSeekMetadataExtractor.cs</code> içinde versiyon kontrolüyle yönetilmektedir.
+            <code class="bg-panel px-1 rounded">LlmMetadataExtractorBase.cs</code> içinde versiyon kontrolüyle yönetilmektedir.
           </p>
         </section>
       </div>
