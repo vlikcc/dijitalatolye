@@ -415,54 +415,7 @@ public static class ContentEndpoints
             if (upload.Error is not null)
                 return upload.Error;
 
-            var draftTitle = string.IsNullOrWhiteSpace(upload.Validation!.ManifestTitle)
-                ? Path.GetFileNameWithoutExtension(file.FileName)
-                : upload.Validation.ManifestTitle!;
-
-            var content = new Domain.Content
-            {
-                AuthorUserId = current.UserId.Value,
-                Title = draftTitle.Length > 200 ? draftTitle[..200] : draftTitle,
-                Type = ParseContentType(type),
-            };
-            var version = new ContentVersion
-            {
-                ContentId = content.Id,
-                VersionNumber = 1,
-                StorageBucket = upload.Bucket!,
-                StorageKey = upload.Key!,
-                ManifestEntry = upload.Validation.ManifestEntry,
-                ManifestJson = upload.Validation.ManifestJson,
-                FileSizeBytes = upload.Validation.SizeBytes,
-                Sha256 = upload.Validation.Sha256,
-                CreatedByUserId = current.UserId.Value,
-                ChangeLog = "İlk versiyon (Guard-önce upload)",
-            };
-            db.Contents.Add(content);
-            db.Versions.Add(version);
-            content.CurrentVersionId = version.Id;
-            content.UpdatedAtUtc = DateTime.UtcNow;
-
-            await outbox.WriteAsync(new DijitalAtolye.BuildingBlocks.EventBus.Contracts.Storage.FileUploadedV1
-            {
-                ContentId = content.Id,
-                VersionId = version.Id,
-                Bucket = version.StorageBucket,
-                Key = version.StorageKey,
-            }, ct: ct);
-
-            await db.SaveChangesAsync(ct);
-
-            return Results.Ok(new BundleUploadResponse(
-                content.Id,
-                version.Id,
-                version.StorageBucket,
-                version.StorageKey,
-                version.ManifestEntry,
-                version.FileSizeBytes,
-                version.Sha256 ?? string.Empty,
-                version.GuardScanStatus,
-                content.Type.ToString()));
+            return await CreateDraftFromUploadAsync(upload, file.FileName, type, current.UserId.Value, db, outbox, ct);
         })
         .DisableAntiforgery()
         .RequireAuthorization(Policies.TeacherOrAbove);
@@ -717,6 +670,69 @@ public static class ContentEndpoints
         return routes;
     }
 
+    /// <summary>
+    /// Doğrulanmış ve MinIO'ya yazılmış paketten taslak içerik + ilk versiyon oluşturur ve Guard taraması için
+    /// <c>FileUploadedV1</c> yayınlar. Tek istekli ve parçalı yüklemenin ortak son adımı.
+    /// </summary>
+    internal static async Task<IResult> CreateDraftFromUploadAsync(
+        BundleUploadAttempt upload,
+        string fileName,
+        string? type,
+        Guid userId,
+        ContentDbContext db,
+        IOutboxWriter outbox,
+        CancellationToken ct)
+    {
+        var draftTitle = string.IsNullOrWhiteSpace(upload.Validation!.ManifestTitle)
+            ? Path.GetFileNameWithoutExtension(fileName)
+            : upload.Validation.ManifestTitle!;
+
+        var content = new Domain.Content
+        {
+            AuthorUserId = userId,
+            Title = draftTitle.Length > 200 ? draftTitle[..200] : draftTitle,
+            Type = ParseContentType(type),
+        };
+        var version = new ContentVersion
+        {
+            ContentId = content.Id,
+            VersionNumber = 1,
+            StorageBucket = upload.Bucket!,
+            StorageKey = upload.Key!,
+            ManifestEntry = upload.Validation.ManifestEntry,
+            ManifestJson = upload.Validation.ManifestJson,
+            FileSizeBytes = upload.Validation.SizeBytes,
+            Sha256 = upload.Validation.Sha256,
+            CreatedByUserId = userId,
+            ChangeLog = "İlk versiyon (Guard-önce upload)",
+        };
+        db.Contents.Add(content);
+        db.Versions.Add(version);
+        content.CurrentVersionId = version.Id;
+        content.UpdatedAtUtc = DateTime.UtcNow;
+
+        await outbox.WriteAsync(new DijitalAtolye.BuildingBlocks.EventBus.Contracts.Storage.FileUploadedV1
+        {
+            ContentId = content.Id,
+            VersionId = version.Id,
+            Bucket = version.StorageBucket,
+            Key = version.StorageKey,
+        }, ct: ct);
+
+        await db.SaveChangesAsync(ct);
+
+        return Results.Ok(new BundleUploadResponse(
+            content.Id,
+            version.Id,
+            version.StorageBucket,
+            version.StorageKey,
+            version.ManifestEntry,
+            version.FileSizeBytes,
+            version.Sha256 ?? string.Empty,
+            version.GuardScanStatus,
+            content.Type.ToString()));
+    }
+
     internal sealed record BundleUploadAttempt(
         string? Bucket,
         string? Key,
@@ -767,7 +783,7 @@ public static class ContentEndpoints
     /// Aranabilir akıştaki paketi önce yerelde doğrular, geçerliyse içerik bucket'ına yazar.
     /// Geçersiz paket MinIO'ya hiç yazılmaz.
     /// </summary>
-    private static async Task<BundleUploadAttempt> StoreBundleAsync(
+    internal static async Task<BundleUploadAttempt> StoreBundleAsync(
         Stream bundle,
         string fileName,
         string? contentType,

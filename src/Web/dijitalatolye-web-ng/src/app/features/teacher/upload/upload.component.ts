@@ -4,8 +4,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, catchError, switchMap, throwError, timer, Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
+import { ChunkedUploadService } from '@core/api/chunked-upload.service';
 import {
-  AiExtractResponse, BundleUploadResponse, CatalogOutcome, CatalogSubject,
+  AiExtractResponse, CatalogOutcome, CatalogSubject,
   ContentProcessingStatusResponse, ContentType, MetadataExtractResponse,
   UpdateMetadataRequest,
 } from '@core/api/contracts';
@@ -248,6 +249,7 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
 })
 export class UploadComponent {
   private readonly api = inject(ApiService);
+  private readonly chunkedUpload = inject(ChunkedUploadService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
@@ -496,12 +498,9 @@ export class UploadComponent {
 
     this.phase.set('uploading');
     this.uploadProgress.set({ loaded: 0, total: file.size });
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('type', this.selectedType());
-
     this.uploadSub?.unsubscribe();
-    this.uploadSub = this.api.postFormDataWithProgress<BundleUploadResponse>('/contents/bundle-upload', fd).subscribe({
+    // Parçalı yükleme: Cloudflare'in istek başına 100 MB sınırına ve proxy zaman aşımlarına takılmaz.
+    this.uploadSub = this.chunkedUpload.upload(file, this.selectedType()).subscribe({
       next: (event) => {
         if (event.kind === 'progress') {
           this.uploadProgress.set({ loaded: event.loaded, total: event.total || file.size });

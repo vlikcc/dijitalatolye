@@ -113,6 +113,13 @@ export interface BundleUploadResponse {
   type: ContentType;
 }
 
+/** POST /contents/bundle-upload/sessions yanıtı (parçalı yükleme oturumu). */
+export interface ChunkedUploadSessionResponse {
+  uploadId: string;
+  chunkSize: number;
+  chunkCount: number;
+}
+
 export interface ContentProcessingStatusResponse {
   contentId: string;
   state: string;

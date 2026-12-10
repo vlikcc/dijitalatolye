@@ -54,6 +54,20 @@ export class ApiService {
     );
   }
 
+  /** Ham ikili gövdeyi (parçalı yüklemenin bir parçası) PUT eder; gönderim ilerlemesini ve yanıtı yayınlar. */
+  putBinaryWithProgress<T>(path: string, body: Blob): Observable<UploadEvent<T>> {
+    return this.http.put<T>(this.url(path), body, {
+      reportProgress: true,
+      observe: 'events',
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }).pipe(
+      filter((e) => e.type === HttpEventType.UploadProgress || e.type === HttpEventType.Response),
+      map((e): UploadEvent<T> => e.type === HttpEventType.UploadProgress
+        ? { kind: 'progress', loaded: e.loaded, total: e.total ?? 0 }
+        : { kind: 'done', body: (e as { body: T }).body }),
+    );
+  }
+
   private url(path: string): string {
     const clean = path.startsWith('/') ? path : `/${path}`;
     return `${API_BASE}${clean}`;

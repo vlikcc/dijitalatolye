@@ -107,6 +107,16 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(component.uploadError()).toContain('Sadece');
   });
 
+  const SESSIONS = '/api/contents/bundle-upload/sessions';
+  const CHUNK = 8 * 1024 * 1024;
+
+  /** Parçalı yüklemenin üç adımını (oturum, tek parça, tamamlama) yanıtlar. */
+  function flushChunkedUpload(body: BundleUploadResponse = sampleUpload): void {
+    http.expectOne(SESSIONS).flush({ uploadId: 'up-1', chunkSize: CHUNK, chunkCount: 1 });
+    http.expectOne(`${SESSIONS}/up-1/chunks/0`).flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(`${SESSIONS}/up-1/complete`).flush(body);
+  }
+
   /** Gerçek bayt ayırmadan büyük dosya taklidi. */
   function fakeFile(name: string, size: number): File {
     const f = new File(['x'], name);
@@ -125,32 +135,70 @@ describe('UploadComponent (Guard-önce upload)', () => {
     (component as any).handleFile(fakeFile('oyun.zip', 500 * 1024 * 1024));
     expect(component.uploadError()).toBeNull();
     expect(component.phase()).toBe('uploading');
-    http.expectOne(r => r.url.includes('/contents/bundle-upload'));
+    const req = http.expectOne(SESSIONS);
+    expect(req.request.body).toEqual({ fileName: 'oyun.zip', size: 500 * 1024 * 1024, type: 'Game' });
   });
 
-  it('yükleme sırasında yüzde ve boyut gösterilir, bitince sunucu doğrulaması belirtilir', () => {
-    (component as any).handleFile(fakeFile('oyun.zip', 200 * 1024 * 1024));
-    const req = http.expectOne(r => r.url.includes('/contents/bundle-upload'));
+  it('parçalar sırayla gönderilir; yüzde tüm dosya üzerinden ilerler, sonda sunucu doğrulaması belirtilir', () => {
+    (component as any).handleFile(fakeFile('oyun.zip', 20 * 1024 * 1024));
+    http.expectOne(SESSIONS).flush({ uploadId: 'up-1', chunkSize: CHUNK, chunkCount: 3 });
     expect(component.uploadPercent()).toBe(0);
 
-    req.event({ type: HttpEventType.UploadProgress, loaded: 50 * 1024 * 1024, total: 200 * 1024 * 1024 });
+    const c0 = http.expectOne(`${SESSIONS}/up-1/chunks/0`);
+    expect(c0.request.method).toBe('PUT');
+    expect(c0.request.headers.get('Content-Type')).toBe('application/octet-stream');
+    c0.event({ type: HttpEventType.UploadProgress, loaded: 4 * 1024 * 1024, total: CHUNK });
     fixture.detectChanges();
-    expect(component.uploadPercent()).toBe(25);
-    expect(component.uploadSizeText()).toBe('50 MB / 200 MB');
+    expect(component.uploadPercent()).toBe(20);
+    expect(component.uploadSizeText()).toBe('4 MB / 20 MB');
     const box = (fixture.nativeElement as HTMLElement).querySelector('.upload-progress')!;
-    expect(box.textContent).toContain('%25');
-    expect(box.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('25');
+    expect(box.textContent).toContain('%20');
+    expect(box.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('20');
 
-    req.event({ type: HttpEventType.UploadProgress, loaded: 200 * 1024 * 1024, total: 200 * 1024 * 1024 });
+    c0.flush(null, { status: 204, statusText: 'No Content' });
+    const c1 = http.expectOne(`${SESSIONS}/up-1/chunks/1`);
+    c1.event({ type: HttpEventType.UploadProgress, loaded: 4 * 1024 * 1024, total: CHUNK });
+    expect(component.uploadPercent()).toBe(60);
+    c1.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(`${SESSIONS}/up-1/chunks/2`).flush(null, { status: 204, statusText: 'No Content' });
+
     fixture.detectChanges();
+    expect(component.uploadPercent()).toBe(100);
     expect(box.textContent).toContain('sunucuda doğrulanıyor');
     expect(box.querySelector('button')).toBeNull();
+    http.expectOne(`${SESSIONS}/up-1/complete`).flush(sampleUpload);
+    expect(component.phase()).toBe('guardScanning');
+    (component as any).stopGuardPolling();
   });
 
-  it('İptal yüklemeyi durdurur ve isteği iptal eder', () => {
+  it('geçici hata alan parça yeniden denenir', fakeAsync(() => {
+    (component as any).handleFile(fakeFile('oyun.zip', 10));
+    http.expectOne(SESSIONS).flush({ uploadId: 'up-1', chunkSize: CHUNK, chunkCount: 1 });
+    http.expectOne(`${SESSIONS}/up-1/chunks/0`).flush(null, { status: 502, statusText: 'Bad Gateway' });
+    expect(component.phase()).toBe('uploading');
+
+    tick(1000);
+    http.expectOne(`${SESSIONS}/up-1/chunks/0`).flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(`${SESSIONS}/up-1/complete`).flush(sampleUpload);
+    expect(component.phase()).toBe('guardScanning');
+    (component as any).stopGuardPolling();
+  }));
+
+  it('kalıcı parça hatası (400) yeniden denenmez; sunucudaki oturum silinir', () => {
+    (component as any).handleFile(fakeFile('oyun.zip', 10));
+    http.expectOne(SESSIONS).flush({ uploadId: 'up-1', chunkSize: CHUNK, chunkCount: 1 });
+    http.expectOne(`${SESSIONS}/up-1/chunks/0`).flush({ error: 'Parça 0 eksik geldi' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(component.phase()).toBe('idle');
+    expect(component.uploadError()).toBe('Parça 0 eksik geldi');
+    http.expectOne(r => r.method === 'DELETE' && r.url === `${SESSIONS}/up-1`).flush(null);
+  });
+
+  it('İptal yüklemeyi durdurur, isteği iptal eder ve sunucudaki oturumu siler', () => {
     (component as any).handleFile(fakeFile('oyun.zip', 10 * 1024 * 1024));
-    const req = http.expectOne(r => r.url.includes('/contents/bundle-upload'));
-    req.event({ type: HttpEventType.UploadProgress, loaded: 1024, total: 10 * 1024 * 1024 });
+    http.expectOne(SESSIONS).flush({ uploadId: 'up-1', chunkSize: CHUNK, chunkCount: 2 });
+    const req = http.expectOne(`${SESSIONS}/up-1/chunks/0`);
+    req.event({ type: HttpEventType.UploadProgress, loaded: 1024, total: CHUNK });
     fixture.detectChanges();
 
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.upload-progress button')!.click();
@@ -158,6 +206,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(req.cancelled).toBeTrue();
     expect(component.phase()).toBe('idle');
     expect(component.uploadError()).toBe('Yükleme iptal edildi.');
+    http.expectOne(r => r.method === 'DELETE' && r.url === `${SESSIONS}/up-1`).flush(null);
   });
 
   it('tek HTML için sınır 50 MB kalır', () => {
@@ -171,7 +220,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
     (component as any).handleFile(f);
 
     expect(component.phase()).toBe('uploading');
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
 
     expect(component.phase()).toBe('guardScanning');
@@ -190,7 +239,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
   it('submit akışı: metadata PUT → submit', fakeAsync(() => {
     const f = new File(['z'], 'b.zip');
     (component as any).handleFile(f);
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
     http.expectOne('/api/contents/content-123/processing-status').flush(guardClean);
     tick();
@@ -218,7 +267,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
   it('Guard reddi idle fazına döner', fakeAsync(() => {
     const f = new File(['z'], 'b.zip');
     (component as any).handleFile(f);
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
 
     http.expectOne('/api/contents/content-123/processing-status').flush({
@@ -235,7 +284,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
 
   it('tarama sürerken geçen süre ve Guard durumu gösterilir', fakeAsync(() => {
     (component as any).handleFile(new File(['z'], 'b.zip'));
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
     http.expectOne('/api/contents/content-123/processing-status').flush({ ...guardClean, guardScanStatus: null, canExtractMetadata: false });
     expect(component.scanStatusText()).toContain('gönderiliyor');
@@ -255,7 +304,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
 
   it('dosya 3 dakikadır Guard\'a ulaşmadıysa uyarı gösterilir', fakeAsync(() => {
     (component as any).handleFile(new File(['z'], 'b.zip'));
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick(180000);
     for (const req of http.match('/api/contents/content-123/processing-status').filter(r => !r.cancelled)) {
       req.flush({ ...guardClean, guardScanStatus: null, canExtractMetadata: false });
@@ -266,7 +315,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
 
   it('geçici 502 hatasında vazgeçmez, sormaya devam eder ve iyileşir', fakeAsync(() => {
     (component as any).handleFile(new File(['z'], 'b.zip'));
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
     http.expectOne('/api/contents/content-123/processing-status')
       .flush({ title: 'Bad Gateway' }, { status: 502, statusText: 'Bad Gateway' });
@@ -285,7 +334,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
 
   it('geçici hatalar 3 dakikadan uzun sürerse vazgeçer', fakeAsync(() => {
     (component as any).handleFile(new File(['z'], 'b.zip'));
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     for (let elapsed = 0; elapsed <= 182000 && component.phase() === 'guardScanning'; elapsed += 2000) {
       tick(elapsed === 0 ? 0 : 2000);
       for (const req of http.match('/api/contents/content-123/processing-status').filter(r => !r.cancelled)) {
@@ -298,7 +347,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
 
   it('kalıcı hata (500) hemen bildirilir', fakeAsync(() => {
     (component as any).handleFile(new File(['z'], 'b.zip'));
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
     http.expectOne('/api/contents/content-123/processing-status')
       .flush({ title: 'err' }, { status: 500, statusText: 'Server Error' });
@@ -308,7 +357,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
 
   it('manuel incelemeye alınan dosyada bekleme durur', fakeAsync(() => {
     (component as any).handleFile(new File(['z'], 'b.zip'));
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
     http.expectOne('/api/contents/content-123/processing-status').flush({
       ...guardClean, guardScanStatus: 'yara_manual_review', guardRejected: false, canExtractMetadata: false,
@@ -342,7 +391,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
   it('ders ve sınıf seçilince katalog kazanımları yüklenir', fakeAsync(() => {
     const f = new File(['z'], 'b.zip');
     (component as any).handleFile(f);
-    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    flushChunkedUpload();
     tick();
     http.expectOne('/api/contents/content-123/processing-status').flush(guardClean);
     tick();
