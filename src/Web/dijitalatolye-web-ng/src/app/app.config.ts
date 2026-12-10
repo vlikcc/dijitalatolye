@@ -23,7 +23,7 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => inject(AuthSession).restore()),
     provideAnimationsAsync(),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    provideTranslateService({ defaultLanguage: 'tr' }),
+    provideTranslateService({ fallbackLang: 'tr', lang: 'tr' }),
     provideTranslateHttpLoader({ prefix: '/assets/i18n/', suffix: '.json' }),
     importProvidersFrom(TranslateModule),
   ],

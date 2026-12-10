@@ -13,16 +13,9 @@ public static class NotificationEndpoints
     {
         var grp = routes.MapGroup("/notifications").WithTags("Notifications").RequireAuthorization();
 
-        grp.MapGet("/me", async (ICurrentUser current, NotificationDbContext db, CancellationToken ct) =>
-        {
-            if (current.UserId is null) return Results.Unauthorized();
-            var items = await db.Notifications.AsNoTracking()
-                .Where(n => n.UserId == current.UserId)
-                .OrderByDescending(n => n.CreatedAtUtc)
-                .Take(50)
-                .ToListAsync(ct);
-            return Results.Json(items);
-        });
+        // Web arayüzü GET /notifications çağırır; /me eski istemciler için aynı listeyi döndürür.
+        grp.MapGet("", ListMine);
+        grp.MapGet("/me", ListMine);
 
         grp.MapPost("/{id:guid}/read", async (Guid id, ICurrentUser current, NotificationDbContext db, CancellationToken ct) =>
         {
@@ -84,7 +77,22 @@ public static class NotificationEndpoints
 
         return routes;
     }
+
+    private static async Task<IResult> ListMine(ICurrentUser current, NotificationDbContext db, CancellationToken ct)
+    {
+        if (current.UserId is null) return Results.Unauthorized();
+        var items = await db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == current.UserId)
+            .OrderByDescending(n => n.CreatedAtUtc)
+            .Take(50)
+            .Select(n => new NotificationDto(n.Id, n.Type, n.Title, n.Body, n.Link, n.ReadAtUtc != null, n.CreatedAtUtc))
+            .ToListAsync(ct);
+        return Results.Ok(items);
+    }
 }
 
 public sealed record PushSubscribeRequest(string Endpoint, string P256dh, string Auth);
 public sealed record PushUnsubscribeRequest(string Endpoint);
+
+/// <summary>Web arayüzünün beklediği bildirim biçimi (topbar ve /notifications sayfası).</summary>
+public sealed record NotificationDto(Guid Id, string Type, string Title, string Body, string? Url, bool IsRead, DateTime CreatedAt);

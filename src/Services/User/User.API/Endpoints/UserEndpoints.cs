@@ -25,7 +25,9 @@ public static class UserEndpoints
             }
             var profile = await db.Profiles.AsNoTracking()
                 .FirstOrDefaultAsync(p => p.UserId == current.UserId, ct);
-            return profile is null ? Results.NotFound() : Results.Json(profile);
+            // Seed'lenen admin gibi kayıt olayı yayımlanmamış hesapların profili yoktur; 404 yerine
+            // oturum bilgisinden varsayılan profil döner. İlk PUT /users/me kaydı oluşturur.
+            return Results.Json(profile ?? NewProfileFor(current));
         });
 
         // Öğretmenin sınıfına eklemek üzere kayıtlı öğrencileri arar (email/ad).
@@ -78,7 +80,7 @@ public static class UserEndpoints
             var profile = await db.Profiles.FirstOrDefaultAsync(p => p.UserId == current.UserId, ct);
             if (profile is null)
             {
-                profile = new UserProfile { UserId = current.UserId.Value, Email = current.Email ?? "" };
+                profile = NewProfileFor(current);
                 db.Profiles.Add(profile);
             }
             profile.DisplayName = body.DisplayName ?? profile.DisplayName;
@@ -122,6 +124,17 @@ public static class UserEndpoints
 
         return routes;
     }
+
+    private static readonly string[] RolePriority = ["Admin", "Editor", "Teacher", "Student"];
+
+    /// <summary>Profili olmayan kullanıcı için token'daki e-posta, ad ve rolden profil üretir.</summary>
+    internal static UserProfile NewProfileFor(ICurrentUser current) => new()
+    {
+        UserId = current.UserId!.Value,
+        Email = current.Email ?? string.Empty,
+        DisplayName = current.DisplayName ?? string.Empty,
+        PrimaryRole = RolePriority.FirstOrDefault(current.IsInRole) ?? "Student",
+    };
 }
 
 public sealed record UpdateProfileRequest(
