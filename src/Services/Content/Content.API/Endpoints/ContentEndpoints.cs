@@ -770,8 +770,9 @@ public static class ContentEndpoints
     }
 
     /// <summary>
-    /// Yazar ve admin her durumda; herkes yayınlanmış/yayından kaldırılmış içeriği; editör gönderim
-    /// sonrası her içeriği okuyabilir. Taslaklar (AI önerileri dahil) başkalarına kapalıdır.
+    /// Yazar ve admin her durumda; herkes yayınlanmış içeriği; editör gönderim sonrası her içeriği
+    /// (yayından kaldırılmış olanlar dahil) okuyabilir. Taslaklar (AI önerileri dahil) ve yayından
+    /// kaldırılmış içerik başkalarına kapalıdır.
     /// </summary>
     public static bool CanReadContent(Domain.Content content, ICurrentUser current)
     {
@@ -779,7 +780,7 @@ public static class ContentEndpoints
             return true;
         if (content.AuthorUserId == current.UserId)
             return true;
-        if (content.State is ContentState.Published or ContentState.Unpublished)
+        if (content.State is ContentState.Published)
             return true;
         // Editör kuyruk, karar ve geçmiş ekranları için gönderilmiş her içeriği görebilir.
         if (current.IsInRole(Roles.Editor) && content.State is not ContentState.Draft)

@@ -46,6 +46,7 @@ builder.Services.AddSingleton<IMinioClient>(_ => new MinioClient()
     .Build());
 builder.Services.AddScoped<DijitalAtolye.Content.API.Bundles.BundleValidator>();
 builder.Services.AddScoped<DijitalAtolye.Content.API.Bundles.BundleExtractor>();
+builder.Services.AddScoped<DijitalAtolye.Content.API.Bundles.PublishedBundleService>();
 
 builder.Services.AddSingleton<DijitalAtolye.Content.API.AiExtraction.BundleTextSampler>();
 builder.Services.AddSingleton<DijitalAtolye.Content.API.AiExtraction.AiExtractionMetrics>();
@@ -128,6 +129,7 @@ app.UseAuthorization();
 app.MapContentEndpoints();
 app.MapEngagementEndpoints();
 app.MapPlayEndpoints();
+app.MapPublicationEndpoints();
 app.MapContentStatsEndpoints();
 app.MapStudioEndpoints();
 

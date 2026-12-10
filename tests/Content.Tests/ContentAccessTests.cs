@@ -17,6 +17,11 @@ public sealed class ContentAccessTests
     [InlineData(ContentState.Published, Roles.Student, false, true)]
     [InlineData(ContentState.Draft, Roles.Student, false, false)]
     [InlineData(ContentState.EditorReviewing, Roles.Editor, false, true)]
+    [InlineData(ContentState.Unpublished, Roles.Student, false, false)]
+    [InlineData(ContentState.Unpublished, Roles.Teacher, false, false)]
+    [InlineData(ContentState.Unpublished, Roles.Teacher, true, true)]
+    [InlineData(ContentState.Unpublished, Roles.Editor, false, true)]
+    [InlineData(ContentState.Unpublished, Roles.Admin, false, true)]
     public void CanReadContent_respects_author_role_and_state(
         ContentState state,
         string role,

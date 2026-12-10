@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '@core/api/api.service';
 import { ContentType } from '@core/api/contracts';
+import { PublicationService } from '@shared/ui/publication.service';
+import { statusBadge } from '@shared/ui/status';
 
 interface ContentItem { id: string; title: string; type?: ContentType; state: string; authorEmail?: string; createdAtUtc: string; }
 
@@ -54,18 +56,30 @@ const TYPE_LABELS: Record<ContentType, string> = {
                 <th class="px-4 py-3 font-medium">Durum</th>
                 <th class="px-4 py-3 font-medium">Yazar</th>
                 <th class="px-4 py-3 font-medium">Oluşturulma</th>
+                <th class="px-4 py-3 font-medium"><span class="sr-only">İşlem</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-line/10">
               @for (item of items(); track item.id) {
                 <tr class="hover:bg-panel">
-                  <td class="px-4 py-3 font-medium">{{ item.title }}</td>
+                  <td class="px-4 py-3 font-medium">
+                    @if (item.state === 'Published' || item.state === 'Unpublished') {
+                      <a [routerLink]="['/contents', item.id]" class="hover:underline">{{ item.title }}</a>
+                    } @else { {{ item.title }} }
+                  </td>
                   <td class="px-4 py-3 text-muted">{{ typeLabel(item.type) }}</td>
                   <td class="px-4 py-3">
-                    <span [class]="badgeClass(item.state)">{{ item.state }}</span>
+                    <span [class]="badgeClass(item.state)">{{ stateLabel(item.state) }}</span>
                   </td>
                   <td class="px-4 py-3 text-muted">{{ item.authorEmail ?? '—' }}</td>
                   <td class="px-4 py-3 text-dim">{{ formatDate(item.createdAtUtc) }}</td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                    @if (item.state === 'Published') {
+                      <button type="button" class="btn btn-danger-outline btn-sm" [disabled]="busyId() === item.id" (click)="unpublish(item)">Yayından kaldır</button>
+                    } @else if (item.state === 'Unpublished') {
+                      <button type="button" class="btn btn-outline btn-sm" [disabled]="busyId() === item.id" (click)="republish(item)">Yeniden yayınla</button>
+                    }
+                  </td>
                 </tr>
               }
             </tbody>
@@ -77,6 +91,8 @@ const TYPE_LABELS: Record<ContentType, string> = {
 })
 export class AdminContentsComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly publication = inject(PublicationService);
+  readonly busyId = signal<string | null>(null);
   readonly items = signal<ContentItem[]>([]);
   readonly loading = signal(true);
   readonly typeFilter = signal<ContentType | null>(null);
@@ -107,9 +123,28 @@ export class AdminContentsComponent implements OnInit {
       Submitted: 'bg-amber-100 text-amber-700',
       InReview: 'bg-blue-100 text-blue-700',
       Published: 'bg-emerald-100 text-emerald-700',
+      Unpublished: 'bg-slate-200 text-slate-700',
       Rejected: 'bg-rose-100 text-rose-700',
     };
     return 'px-2 py-0.5 rounded text-xs font-medium ' + (map[state] ?? 'bg-panel');
+  }
+
+  stateLabel(state: string): string { return statusBadge(state).label; }
+
+  async unpublish(item: ContentItem): Promise<void> {
+    this.busyId.set(item.id);
+    if (await this.publication.unpublish(item.id, item.title)) this.setState(item.id, 'Unpublished');
+    this.busyId.set(null);
+  }
+
+  async republish(item: ContentItem): Promise<void> {
+    this.busyId.set(item.id);
+    if (await this.publication.republish(item.id, item.title)) this.setState(item.id, 'Published');
+    this.busyId.set(null);
+  }
+
+  private setState(id: string, state: string): void {
+    this.items.update((l) => l.map((x) => (x.id === id ? { ...x, state } : x)));
   }
 
   formatDate(iso: string): string { return new Date(iso).toLocaleDateString('tr-TR'); }

@@ -77,21 +77,18 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
 {
     private readonly ContentDbContext _db;
     private readonly IOutboxWriter _outbox;
-    private readonly BundleExtractor _extractor;
-    private readonly IConfiguration _config;
+    private readonly PublishedBundleService _bundles;
     private readonly ILogger<EditorDecisionMadeConsumer> _logger;
 
     public EditorDecisionMadeConsumer(
         ContentDbContext db,
         IOutboxWriter outbox,
-        BundleExtractor extractor,
-        IConfiguration config,
+        PublishedBundleService bundles,
         ILogger<EditorDecisionMadeConsumer> logger)
     {
         _db = db;
         _outbox = outbox;
-        _extractor = extractor;
-        _config = config;
+        _bundles = bundles;
         _logger = logger;
     }
 
@@ -115,7 +112,7 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
                     if (content.CanTransitionTo(ContentState.Published))
                     {
                         content.Slug ??= GenerateSlug(content.Title);
-                        await PublishCopyAsync(content, context.CancellationToken);
+                        await _bundles.ExtractAsync(content, context.CancellationToken);
                         content.TransitionTo(ContentState.Published);
                         await _outbox.WriteAsync(ContentPublishedEventFactory.Create(content), ct: context.CancellationToken);
                         DijitalAtolye.BuildingBlocks.WebHostExtensions.DomainMetrics.ContentPublished.Add(1);
@@ -133,44 +130,6 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
         }
 
         await _db.SaveChangesAsync(context.CancellationToken);
-    }
-
-    private async Task PublishCopyAsync(Domain.Content content, CancellationToken ct)
-    {
-        if (content.CurrentVersionId is null) return;
-        var version = content.Versions.FirstOrDefault(v => v.Id == content.CurrentVersionId);
-        if (version is null) return;
-
-        var publishedBucket = _config["Minio:BucketPublished"] ?? "dijitalatolye-content-published";
-        var publishedPrefix = $"{content.Id:N}/{version.Id:N}";
-
-        try
-        {
-            var result = await _extractor.ExtractToPublishedAsync(
-                version.StorageBucket,
-                version.StorageKey,
-                version.ManifestEntry,
-                publishedBucket,
-                publishedPrefix,
-                ct);
-
-            content.PublishedBucket = publishedBucket;
-            content.PublishedKey = result.EntryKey;
-            // Kapak paketin içinden gelir. Öğretmenin ayrıca yüklediği bir kapak (başka kova) korunur;
-            // paketten seçilmiş eski kapak ise yeni sürümün kapağıyla güncellenir.
-            if (result.CoverKey is not null
-                && (string.IsNullOrWhiteSpace(content.CoverImageKey) || content.CoverImageBucket == publishedBucket))
-            {
-                content.CoverImageBucket = publishedBucket;
-                content.CoverImageKey = result.CoverKey;
-            }
-            _logger.LogInformation("Bundle yayına extract edildi: {Files} dosya, entry={Entry}", result.FileCount, result.EntryKey);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Yayın extract başarısız: {Bucket}/{Prefix}", publishedBucket, publishedPrefix);
-            // Yayını engellememek adına orijinal bucket'taki anahtara fallback play endpoint'inde uygulanır.
-        }
     }
 
     private static string GenerateSlug(string title)

@@ -103,9 +103,11 @@ public sealed class Content
         {
             throw new InvalidOperationException($"Geçersiz durum geçişi: {State} -> {target}");
         }
+        var previous = State;
         State = target;
         UpdatedAtUtc = DateTime.UtcNow;
-        if (target == ContentState.Published)
+        // Yeniden yayında ilk yayın tarihi korunur (katalogda "yeni" gibi öne çıkmasın).
+        if (target == ContentState.Published && !(previous == ContentState.Unpublished && PublishedAtUtc is not null))
         {
             PublishedAtUtc = DateTime.UtcNow;
         }

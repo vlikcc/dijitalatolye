@@ -10,6 +10,7 @@ import { CardItem, ContentCardComponent } from '@shared/ui/content-card.componen
 import { PlayerComponent } from '@shared/ui/player.component';
 import { FavoritesService } from '@shared/ui/favorites.service';
 import { ToastService } from '@shared/ui/toast.service';
+import { PublicationService } from '@shared/ui/publication.service';
 import { SearchDoc, toCard } from '@shared/ui/search';
 import { fmtDate, gradeLabel, stageOf, typeMeta } from '@shared/ui/atolye';
 
@@ -59,10 +60,24 @@ interface Comment { id: string; body: string; userId: string; createdAt: string;
                 </div>
               }
             </aside>
+            @if (canManage()) {
+              <aside class="card view-info view-manage">
+                <h2>Yayın yönetimi</h2>
+                @if (state() === 'Unpublished') {
+                  <p class="muted">Bu içerik yayından kaldırıldı; katalogda ve aramada görünmüyor.</p>
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="busy()" (click)="republish()"><svg daIcon="refresh"></svg>Yeniden yayınla</button>
+                } @else if (state() === 'Published') {
+                  <p class="muted">Yayından kaldırılan içerik katalogdan ve aramadan çıkar, oynatma bağlantısı kapanır.</p>
+                  <button type="button" class="btn btn-danger-outline btn-sm" [disabled]="busy()" (click)="unpublish()"><svg daIcon="eye"></svg>Yayından kaldır</button>
+                }
+              </aside>
+            }
           </div>
           <div class="layout-main">
             <div class="view-grid">
-              @if (c.slug) {
+              @if (state() === 'Unpublished') {
+                <div class="notice"><svg daIcon="info"></svg> Bu içerik yayından kaldırıldı; oynatıcı kapalı.</div>
+              } @else if (c.slug) {
                 <section class="card view-main"><da-player [slug]="c.slug" [contentId]="contentId()" [title]="c.title" /></section>
               } @else {
                 <div class="notice"><svg daIcon="info"></svg> Bu içerik henüz yayında değil; oynatıcı yayımlandıktan sonra açılır.</div>
@@ -105,6 +120,7 @@ export class ContentDetailComponent implements OnInit {
   private readonly auth = inject(AuthStore);
   private readonly favorites = inject(FavoritesService);
   private readonly toast = inject(ToastService);
+  private readonly publication = inject(PublicationService);
 
   readonly fmtDate = fmtDate;
   readonly signedIn = this.auth.isAuthenticated;
@@ -113,6 +129,9 @@ export class ContentDetailComponent implements OnInit {
   readonly comments = signal<Comment[]>([]);
   readonly similar = signal<CardItem[]>([]);
   readonly busy = signal(false);
+  /** İçerik durumu: arama dizininden gelenler yayındadır; kimlikle okunanlarda içerik servisinin döndürdüğü durum. */
+  readonly state = signal<string>('Published');
+  readonly canManage = computed(() => this.auth.isEditor() && !!this.contentId());
   newComment = '';
 
   readonly meta = computed(() => typeMeta(this.content()?.type));
@@ -143,6 +162,7 @@ export class ContentDetailComponent implements OnInit {
       this.api.get<SearchDoc>(path).subscribe({
         next: (data) => {
           this.content.set(data);
+          this.state.set((data as SearchDoc & { state?: string }).state ?? 'Published');
           const id = data.contentId ?? data.id;
           this.loadComments(id);
           this.loadSimilar(id);
@@ -186,6 +206,26 @@ export class ContentDetailComponent implements OnInit {
       next: (data) => { this.comments.set([data, ...this.comments()]); this.newComment = ''; this.busy.set(false); },
       error: () => { this.busy.set(false); this.toast.show('Yorum gönderilemedi.', 'error'); },
     });
+  }
+
+  async unpublish(): Promise<void> {
+    const c = this.content(); const id = this.contentId();
+    if (!c || !id) return;
+    this.busy.set(true);
+    if (await this.publication.unpublish(id, c.title)) {
+      this.state.set('Unpublished');
+      // Slug adresi arama dizininden okunur ve artık açılmaz; sayfa içerik kimliğine geçer.
+      this.router.navigate(['/contents', id], { replaceUrl: true });
+    }
+    this.busy.set(false);
+  }
+
+  async republish(): Promise<void> {
+    const c = this.content(); const id = this.contentId();
+    if (!c || !id) return;
+    this.busy.set(true);
+    if (await this.publication.republish(id, c.title)) this.state.set('Published');
+    this.busy.set(false);
   }
 
   initials(name: string): string {

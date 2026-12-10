@@ -231,6 +231,21 @@ public sealed class ContentPublishedConsumer : BaseNotificationConsumer, IConsum
     }
 }
 
+public sealed class ContentUnpublishedConsumer : BaseNotificationConsumer, IConsumer<ContentUnpublishedV1>
+{
+    public ContentUnpublishedConsumer(NotificationDbContext db, IEmailSender email, IHtmlTemplateRenderer templates, IHubContext<NotificationsHub> hub, ILogger<ContentUnpublishedConsumer> logger, DijitalAtolye.Notification.API.Push.IPushSender push)
+        : base(db, email, templates, hub, logger, push) { }
+
+    public async Task Consume(ConsumeContext<ContentUnpublishedV1> context)
+    {
+        var msg = context.Message;
+        var reason = string.IsNullOrWhiteSpace(msg.Reason) ? string.Empty : $" Gerekçe: {msg.Reason}";
+        await EmitAsync(msg.AuthorUserId, "ContentUnpublished", "İçeriğiniz yayından kaldırıldı",
+            $"\"{msg.Title}\" içeriğiniz editör ekibi tarafından yayından kaldırıldı.{reason}",
+            $"/teacher/contents/{msg.ContentId}", context.CancellationToken);
+    }
+}
+
 public sealed class AssignmentCompletedConsumer : BaseNotificationConsumer, IConsumer<AssignmentCompletedV1>
 {
     public AssignmentCompletedConsumer(NotificationDbContext db, IEmailSender email, IHtmlTemplateRenderer templates, IHubContext<NotificationsHub> hub, ILogger<AssignmentCompletedConsumer> logger, DijitalAtolye.Notification.API.Push.IPushSender push)

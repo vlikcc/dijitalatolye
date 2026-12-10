@@ -57,3 +57,8 @@ html {
 .review-page .rv-side { position: sticky; top: 90px; }
 .llm-rows { list-style: none; padding-left: 0; display: grid; gap: 2px; font-size: 13px; }
 .llm-raw { white-space: pre-wrap; font-size: 12px; background: #f8fafc; padding: 8px; border-radius: 8px; overflow-x: auto; }
+
+/* İçerik sayfası: editör/admin yayın yönetimi kartı */
+.view-manage h2 { font-size: 16px; margin: 0; color: #0b1460; font-weight: 800; }
+.view-manage p { margin: 0; font-size: 13px; }
+.view-manage .btn { justify-self: start; }
