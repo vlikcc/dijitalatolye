@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AngleSharp;
 using AngleSharp.Html.Dom;
 
@@ -9,18 +10,37 @@ namespace DijitalAtolye.AIModeration.API.StaticAnalysis;
 /// </summary>
 public sealed class HtmlJsStaticAnalyzer : IStaticAnalyzer
 {
+    /// <summary>
+    /// Bir kalıp yalnızca başka bir tanımlayıcının parçası değilken eşleşir: <c>getToneMappingFunction(</c>,
+    /// <c>retrieval(</c> veya <c>mydocument.cookie</c> API çağrısı değildir. Düz metin araması three.js gibi
+    /// kütüphanelerde bu adlar yüzünden kritik bulgu üretip oyunu otomatik reddediyordu.
+    /// </summary>
+    /// <remarks>Önündeki nokta serbesttir: <c>window.eval(</c>, <c>window.document.cookie</c> yine yakalanır.</remarks>
+    private const string NotPartOfIdentifier = @"(?<![\w$])";
+
     /// <summary>Yüksek risk — tek başına otomatik red (ModerationPipeline karar matrisi).</summary>
-    private static readonly string[] CriticalJsPatterns =
+    private static readonly (string Name, Regex Pattern)[] CriticalJsPatterns =
     [
-        "eval(", "Function(", "document.write", "document.cookie",
-        "window.opener", "navigator.geolocation",
+        ("eval(", Js(NotPartOfIdentifier + @"eval\s*\(")),
+        ("Function(", Js(NotPartOfIdentifier + @"Function\s*\(")),
+        ("document.write", Js(NotPartOfIdentifier + @"document\s*\.\s*write")),
+        ("document.cookie", Js(NotPartOfIdentifier + @"document\s*\.\s*cookie")),
+        ("window.opener", Js(NotPartOfIdentifier + @"window\s*\.\s*opener")),
+        ("navigator.geolocation", Js(NotPartOfIdentifier + @"navigator\s*\.\s*geolocation")),
     ];
 
     /// <summary>Düzeltilebilir risk — uyarı; editör incelemesine gider (PRD §6.3).</summary>
-    private static readonly string[] WarningJsPatterns =
+    private static readonly (string Name, Regex Pattern)[] WarningJsPatterns =
     [
-        "navigator.sendBeacon", "localStorage.", "indexedDB",
+        ("navigator.sendBeacon", Js(NotPartOfIdentifier + @"navigator\s*\.\s*sendBeacon")),
+        ("localStorage.", Js(NotPartOfIdentifier + @"localStorage\s*\.")),
+        ("indexedDB", Js(NotPartOfIdentifier + @"indexedDB\b")),
     ];
+
+    private static readonly Regex NetworkCall = Js(NotPartOfIdentifier + @"(?:fetch\s*\(|XMLHttpRequest\b)");
+
+    private static Regex Js(string pattern) =>
+        new(pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromSeconds(2));
 
     private static readonly string[] AllowedExternalHosts =
     [
@@ -88,24 +108,24 @@ public sealed class HtmlJsStaticAnalyzer : IStaticAnalyzer
 
     private static void ScanJsContent(string content, string path, List<string> critical, List<string> warnings)
     {
-        foreach (var pattern in CriticalJsPatterns)
+        foreach (var (name, pattern) in CriticalJsPatterns)
         {
-            if (content.Contains(pattern, StringComparison.Ordinal))
+            if (pattern.IsMatch(content))
             {
-                critical.Add($"{path}: yüksek riskli API '{pattern}'");
+                critical.Add($"{path}: yüksek riskli API '{name}'");
             }
         }
 
-        foreach (var pattern in WarningJsPatterns)
+        foreach (var (name, pattern) in WarningJsPatterns)
         {
-            if (content.Contains(pattern, StringComparison.Ordinal))
+            if (pattern.IsMatch(content))
             {
-                warnings.Add($"{path}: dikkat gerektiren API '{pattern}'");
+                warnings.Add($"{path}: dikkat gerektiren API '{name}'");
             }
         }
 
         // Basit URL extraction: V2'de Jint AST ile yerini değiştirilecek.
-        if (content.Contains("fetch(", StringComparison.Ordinal) || content.Contains("XMLHttpRequest", StringComparison.Ordinal))
+        if (NetworkCall.IsMatch(content))
         {
             warnings.Add($"{path}: ağ çağrısı tespit edildi (fetch/XMLHttpRequest) - whitelist gözden geçirilmeli");
         }
