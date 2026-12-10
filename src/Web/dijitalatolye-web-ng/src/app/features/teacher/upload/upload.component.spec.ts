@@ -233,6 +233,93 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(component.uploadError()).toContain('Guard');
   }));
 
+  it('tarama sürerken geçen süre ve Guard durumu gösterilir', fakeAsync(() => {
+    (component as any).handleFile(new File(['z'], 'b.zip'));
+    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    tick();
+    http.expectOne('/api/contents/content-123/processing-status').flush({ ...guardClean, guardScanStatus: null, canExtractMetadata: false });
+    expect(component.scanStatusText()).toContain('gönderiliyor');
+
+    tick(64000);
+    for (const req of http.match('/api/contents/content-123/processing-status').filter(r => !r.cancelled)) {
+      req.flush({ ...guardClean, guardScanStatus: 'scanning', canExtractMetadata: false });
+    }
+    fixture.detectChanges();
+    expect(component.phase()).toBe('guardScanning');
+    expect(component.scanElapsedText()).toBe('1 dk 4 sn');
+    const notice = (fixture.nativeElement as HTMLElement).querySelector('.scan-status')!;
+    expect(notice.textContent).toContain('1 dk 4 sn');
+    expect(notice.textContent).toContain('taranıyor');
+    (component as any).stopGuardPolling();
+  }));
+
+  it('dosya 3 dakikadır Guard\'a ulaşmadıysa uyarı gösterilir', fakeAsync(() => {
+    (component as any).handleFile(new File(['z'], 'b.zip'));
+    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    tick(180000);
+    for (const req of http.match('/api/contents/content-123/processing-status').filter(r => !r.cancelled)) {
+      req.flush({ ...guardClean, guardScanStatus: null, canExtractMetadata: false });
+    }
+    expect(component.scanStatusText()).toContain('henüz tarayıcıya ulaşmadı');
+    (component as any).stopGuardPolling();
+  }));
+
+  it('geçici 502 hatasında vazgeçmez, sormaya devam eder ve iyileşir', fakeAsync(() => {
+    (component as any).handleFile(new File(['z'], 'b.zip'));
+    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    tick();
+    http.expectOne('/api/contents/content-123/processing-status')
+      .flush({ title: 'Bad Gateway' }, { status: 502, statusText: 'Bad Gateway' });
+
+    expect(component.phase()).toBe('guardScanning');
+    expect(component.uploadError()).toBeNull();
+    expect(component.scanStatusText()).toContain('yeniden deneniyor');
+
+    tick(2000);
+    http.expectOne('/api/contents/content-123/processing-status')
+      .flush({ ...guardClean, guardScanStatus: 'scanning', canExtractMetadata: false });
+    expect(component.pollRetrying()).toBeFalse();
+    expect(component.scanStatusText()).toContain('taranıyor');
+    (component as any).stopGuardPolling();
+  }));
+
+  it('geçici hatalar 3 dakikadan uzun sürerse vazgeçer', fakeAsync(() => {
+    (component as any).handleFile(new File(['z'], 'b.zip'));
+    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    for (let elapsed = 0; elapsed <= 182000 && component.phase() === 'guardScanning'; elapsed += 2000) {
+      tick(elapsed === 0 ? 0 : 2000);
+      for (const req of http.match('/api/contents/content-123/processing-status').filter(r => !r.cancelled)) {
+        req.flush(null, { status: 503, statusText: 'Service Unavailable' });
+      }
+    }
+    expect(component.phase()).toBe('idle');
+    expect(component.uploadError()).toContain('durumu alınamadı');
+  }));
+
+  it('kalıcı hata (500) hemen bildirilir', fakeAsync(() => {
+    (component as any).handleFile(new File(['z'], 'b.zip'));
+    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    tick();
+    http.expectOne('/api/contents/content-123/processing-status')
+      .flush({ title: 'err' }, { status: 500, statusText: 'Server Error' });
+    expect(component.phase()).toBe('idle');
+    expect(component.uploadError()).toContain('durumu alınamadı');
+  }));
+
+  it('manuel incelemeye alınan dosyada bekleme durur', fakeAsync(() => {
+    (component as any).handleFile(new File(['z'], 'b.zip'));
+    http.expectOne('/api/contents/bundle-upload').flush(sampleUpload);
+    tick();
+    http.expectOne('/api/contents/content-123/processing-status').flush({
+      ...guardClean, guardScanStatus: 'yara_manual_review', guardRejected: false, canExtractMetadata: false,
+    });
+    tick(10000);
+
+    expect(component.phase()).toBe('idle');
+    expect(component.uploadError()).toContain('manuel incelemeye');
+    http.expectNone('/api/contents/content-123/processing-status');
+  }));
+
   it('sınıf seçilince yalnızca o sınıflarda okutulan dersler listelenir', () => {
     component.catalogSubjects.set(['Matematik', 'Robotik Kodlama', 'Fizik', 'Seçmeli Müzik (Ud)']);
     (component as any).subjectGrades.set({

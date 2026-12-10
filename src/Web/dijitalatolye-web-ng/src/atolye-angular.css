@@ -84,3 +84,8 @@ html {
 .upload-progress .up-foot small { font-variant-numeric: tabular-nums; }
 @keyframes up-stripes { to { background-position: 34px 0; } }
 @media (prefers-reduced-motion: reduce) { .upload-progress .up-fill { transition: none; } .upload-progress .up-fill.processing { animation: none; } }
+
+/* Yükleme ekranı: Guard taraması süresi ve durumu */
+.notice.scan-status { margin-top: 12px; }
+.notice.scan-status small { display: block; font-weight: 500; opacity: .85; margin-top: 2px; }
+.notice.scan-status .scan-elapsed { font-variant-numeric: tabular-nums; font-weight: 500; opacity: .8; }

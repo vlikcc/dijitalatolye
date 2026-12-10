@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { switchMap, timer, Subscription, forkJoin } from 'rxjs';
+import { EMPTY, catchError, switchMap, throwError, timer, Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
 import {
   AiExtractResponse, BundleUploadResponse, CatalogOutcome, CatalogSubject,
@@ -18,6 +19,19 @@ type AiField = 'title' | 'description' | 'subjects' | 'gradeLevels' | 'durationM
 /** Bayt → "12,3 MB" (yükleme ilerlemesi için). */
 function formatMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`;
+}
+
+/** Guard'ın kendiliğinden sonuçlanmayan, yönetici onayı bekleyen durumları. */
+const MANUAL_REVIEW_STATUSES = ['manual_review', 'yara_manual_review'];
+/** Bu süreden sonra dosya hâlâ Guard'a ulaşmadıysa kullanıcı uyarılır. */
+const STALLED_SCAN_SEC = 180;
+
+/** Durum sorgusunda geçici hatalara bu süre boyunca tolerans gösterilir (servis yeniden başlatma). */
+const POLL_RETRY_WINDOW_MS = 3 * 60 * 1000;
+
+/** Bağlantı kopması (0) ve ağ geçidi/servis erişilemez yanıtları (502, 503, 504) geçicidir. */
+function isTransientHttpError(err: unknown): boolean {
+  return err instanceof HttpErrorResponse && [0, 502, 503, 504].includes(err.status);
 }
 
 /** Paket boyut sınırları (MB) — Content.API BundleLimits ile aynı. */
@@ -112,7 +126,14 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
                       </div>
                     </div>
                   }
-                  @case ('guardScanning') { <div class="notice"><svg daIcon="shield"></svg> Güvenlik taraması yapılıyor… (birkaç saniye sürebilir)</div> }
+                  @case ('guardScanning') {
+                    <div class="notice scan-status" role="status" aria-live="polite"><svg daIcon="shield"></svg>
+                      <div>
+                        <div>Güvenlik taraması yapılıyor… <span class="scan-elapsed">{{ scanElapsedText() }}</span></div>
+                        <small>{{ scanStatusText() }}</small>
+                      </div>
+                    </div>
+                  }
                   @case ('extracting') { <div class="notice"><svg daIcon="sparkles"></svg> Tarama temiz — yapay zekâ önerileri hazırlanıyor…</div> }
                 }
                 @if (uploadError()) { <p class="form-error" role="alert">{{ uploadError() }}</p> }
@@ -261,6 +282,28 @@ export class UploadComponent {
   readonly manualEdited = signal<Set<AiField>>(new Set());
 
   private guardPollSub: Subscription | null = null;
+
+  /** Guard taraması başladığından beri geçen süre (sn) ve Guard'ın bildirdiği son durum. */
+  readonly scanElapsedSec = signal(0);
+  readonly guardStatus = signal<string | null>(null);
+  /** Durum sorgusu geçici bir sunucu hatası aldı; yeniden deneniyor. */
+  readonly pollRetrying = signal(false);
+  readonly scanElapsedText = computed(() => {
+    const s = this.scanElapsedSec();
+    return s < 60 ? `${s} sn` : `${Math.floor(s / 60)} dk ${s % 60} sn`;
+  });
+  readonly scanStatusText = computed(() => {
+    if (this.pollRetrying()) return 'Sunucuya geçici olarak ulaşılamıyor, yeniden deneniyor…';
+    const status = this.guardStatus();
+    if (!status) {
+      return this.scanElapsedSec() >= STALLED_SCAN_SEC
+        ? 'Dosya henüz tarayıcıya ulaşmadı. Bu durum sürerse yöneticiye bildirin.'
+        : 'Dosya tarayıcıya gönderiliyor…';
+    }
+    if (status === 'pending_scan') return 'Tarama sırası bekleniyor…';
+    if (status === 'scanning') return 'Dosya taranıyor. Büyük paketlerde bu birkaç dakika sürebilir.';
+    return `Tarama durumu: ${status}`;
+  });
   private uploadSub: Subscription | null = null;
 
   /** Gönderilen / toplam bayt (yükleme sürerken). */
@@ -512,10 +555,39 @@ export class UploadComponent {
 
   private startGuardPolling(contentId: string): void {
     this.stopGuardPolling();
+    const startedAt = Date.now();
+    this.scanElapsedSec.set(0);
+    this.guardStatus.set(null);
+    this.pollRetrying.set(false);
+    let failingSince: number | null = null;
     this.guardPollSub = timer(0, 2000).pipe(
-      switchMap(() => this.api.get<ContentProcessingStatusResponse>(`/contents/${contentId}/processing-status`)),
+      switchMap(() => this.api.get<ContentProcessingStatusResponse>(`/contents/${contentId}/processing-status`).pipe(
+        // Deploy/yeniden başlatma sırasında gelen 502/503/504 veya bağlantı kopması geçicidir:
+        // en fazla POLL_RETRY_WINDOW_MS boyunca bu turu atla ve sormaya devam et.
+        catchError((err: unknown) => {
+          const now = Date.now();
+          failingSince ??= now;
+          this.scanElapsedSec.set(Math.floor((now - startedAt) / 1000));
+          if (isTransientHttpError(err) && now - failingSince < POLL_RETRY_WINDOW_MS) {
+            this.pollRetrying.set(true);
+            return EMPTY;
+          }
+          return throwError(() => err);
+        }),
+      )),
     ).subscribe({
       next: (status) => {
+        failingSince = null;
+        this.pollRetrying.set(false);
+        this.scanElapsedSec.set(Math.floor((Date.now() - startedAt) / 1000));
+        this.guardStatus.set(status.guardScanStatus);
+        if (status.guardScanStatus && MANUAL_REVIEW_STATUSES.includes(status.guardScanStatus)) {
+          // Manuel inceleme kendiliğinden sonuçlanmaz; beklemeyi bırak, kullanıcıya açıkla.
+          this.uploadError.set('Dosya güvenlik taramasında manuel incelemeye alındı. Bu adım yönetici onayı gerektirir; içerik taslak olarak kaydedildi.');
+          this.phase.set('idle');
+          this.stopGuardPolling();
+          return;
+        }
         if (status.guardRejected) {
           this.uploadError.set('Dosya Guard güvenlik taramasından geçemedi. Lütfen farklı bir bundle yükleyin.');
           this.phase.set('idle');
@@ -528,7 +600,8 @@ export class UploadComponent {
         }
       },
       error: () => {
-        this.uploadError.set('Guard tarama durumu alınamadı.');
+        this.pollRetrying.set(false);
+        this.uploadError.set('Güvenlik taramasının durumu alınamadı. Lütfen biraz sonra tekrar deneyin.');
         this.phase.set('idle');
         this.stopGuardPolling();
       },

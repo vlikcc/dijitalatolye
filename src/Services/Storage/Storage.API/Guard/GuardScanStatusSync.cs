@@ -6,8 +6,9 @@ using MassTransit;
 namespace DijitalAtolye.Storage.API.Guard;
 
 /// <summary>
-/// Guard imajı tarama sonrası otomatik scan-callback göndermiyor; durumu poll edip
-/// <see cref="GuardScanUpdatedV1"/> yayınlar.
+/// Guard yalnızca temiz dosyayı teslim ettikten sonra scan-callback gönderir; reddedilen veya manuel
+/// incelemeye düşen dosyalar için callback yoktur. Bu yüzden durum poll edilip
+/// <see cref="GuardScanUpdatedV1"/> yayınlanır.
 /// </summary>
 public interface IGuardScanStatusSync
 {
@@ -23,8 +24,18 @@ public sealed class GuardScanStatusSync : IGuardScanStatusSync
         "delivering",
     };
 
+    /// <summary>
+    /// En uzun bekleme. 500 MB'a varan paketlerde ClamAV + arşiv taraması dakikalar sürebilir;
+    /// Guard'ın Celery görev sınırı 30 dakikadır.
+    /// </summary>
+    internal static readonly TimeSpan MaxWait = TimeSpan.FromMinutes(30);
+
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<GuardScanStatusSync> _logger;
+
+    /// <summary>Sorgular arası bekleme: 2 sn'den başlar, her denemede ~1.5 kat artar, 15 sn'de sabitlenir.</summary>
+    internal static TimeSpan DelayFor(int attempt) =>
+        TimeSpan.FromSeconds(Math.Min(15, 2 * Math.Pow(1.5, Math.Min(attempt, 10))));
 
     public GuardScanStatusSync(IServiceScopeFactory scopeFactory, ILogger<GuardScanStatusSync> logger)
     {
@@ -63,12 +74,25 @@ public sealed class GuardScanStatusSync : IGuardScanStatusSync
         using var http = httpFactory.CreateClient(nameof(GuardScanStatusSync));
         http.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
 
-        for (var attempt = 0; attempt < 30; attempt++)
+        var started = DateTime.UtcNow;
+        string? lastStatus = null;
+        for (var attempt = 0; DateTime.UtcNow - started < MaxWait; attempt++)
         {
-            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            await Task.Delay(DelayFor(attempt), ct);
 
-            var status = await http.GetFromJsonAsync<GuardFileStatusResponse>(
-                $"/api/v1/uploads/{guardFileId}/status/", ct);
+            GuardFileStatusResponse? status;
+            try
+            {
+                status = await http.GetFromJsonAsync<GuardFileStatusResponse>(
+                    $"/api/v1/uploads/{guardFileId}/status/", ct);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                // Guard geçici olarak erişilemez (yeniden başlatma, 502 vb.): vazgeçme, sonraki denemede tekrar sor.
+                _logger.LogWarning(ex, "Guard durum sorgusu başarısız, yeniden denenecek: GuardFileId={GuardFileId}", guardFileId);
+                continue;
+            }
+            lastStatus = status?.Status ?? lastStatus;
             if (status is null || string.IsNullOrWhiteSpace(status.Status))
             {
                 continue;
@@ -101,8 +125,8 @@ public sealed class GuardScanStatusSync : IGuardScanStatusSync
         }
 
         _logger.LogWarning(
-            "Guard scan sync zaman aşımı: ContentId={ContentId} GuardFileId={GuardFileId}",
-            contentId, guardFileId);
+            "Guard scan sync zaman aşımı ({Minutes} dk): ContentId={ContentId} GuardFileId={GuardFileId} SonDurum={Status}",
+            MaxWait.TotalMinutes, contentId, guardFileId, lastStatus);
     }
 
     private sealed record GuardFileStatusResponse(
