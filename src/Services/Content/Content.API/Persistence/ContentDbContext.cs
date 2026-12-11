@@ -48,6 +48,7 @@ public sealed class ContentDbContext : DbContext
             b.Property(c => c.Tags).HasColumnType("text[]");
             b.Property(c => c.AiSuggestionJson).HasColumnType("text");
             b.Property(c => c.AutoRejectReason).HasColumnType("text");
+            b.Property(c => c.EditorNote).HasColumnType("text");
             b.Property(c => c.Source).HasConversion<string>().HasMaxLength(20).HasDefaultValue(ContentSource.Upload);
             b.Property(c => c.GeneratedByModel).HasMaxLength(100);
             b.HasIndex(c => c.AuthorUserId);

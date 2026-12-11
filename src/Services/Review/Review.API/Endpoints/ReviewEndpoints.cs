@@ -84,6 +84,8 @@ public static class ReviewEndpoints
                 EditorUserId = current.UserId.Value,
                 Decision = body.Decision,
                 Comment = body.Comment,
+                AuthorUserId = item.AuthorUserId,
+                Title = item.Title,
             }, ct: ct);
 
             await db.SaveChangesAsync(ct);

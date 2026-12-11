@@ -17,6 +17,12 @@ public sealed record EditorDecisionMadeV1 : IntegrationEvent
     public required EditorDecision Decision { get; init; }
 
     public required string? Comment { get; init; }
+
+    /// <summary>İçeriğin yazarı; karar bildirimi ona gönderilir. Eski mesajlarda yoktur (null).</summary>
+    public Guid? AuthorUserId { get; init; }
+
+    /// <summary>İçerik başlığı (bildirim metni için). Eski mesajlarda yoktur (null).</summary>
+    public string? Title { get; init; }
 }
 
 public enum EditorDecision

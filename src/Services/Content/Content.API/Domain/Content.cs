@@ -30,6 +30,23 @@ public sealed class Content
     /// <summary>Otomatik red (Guard taraması veya AI moderasyonu) gerekçesi; panelde gösterilir. AutoRejected dışındaki durumlarda null.</summary>
     public string? AutoRejectReason { get; set; }
 
+    /// <summary>
+    /// Editörün son revizyon/red notu; yazar içerik sayfasında görür. Revize ederken (taslak) korunur,
+    /// içerik yeniden gönderilince veya onaylanınca temizlenir.
+    /// </summary>
+    public string? EditorNote { get; set; }
+
+    /// <summary>Editör notunun en uzun hâli; daha uzunu kesilir.</summary>
+    public const int EditorNoteMaxLength = 2000;
+
+    /// <summary>Editör notunu kaydeder: boşluklar kırpılır, boş not <c>null</c> olur, uzun not kesilir.</summary>
+    public void SetEditorNote(string? note)
+    {
+        var trimmed = note?.Trim();
+        EditorNote = string.IsNullOrEmpty(trimmed) ? null
+            : trimmed.Length > EditorNoteMaxLength ? trimmed[..EditorNoteMaxLength] : trimmed;
+    }
+
     public Guid? CurrentVersionId { get; set; }
 
     public int? TargetAge { get; set; }

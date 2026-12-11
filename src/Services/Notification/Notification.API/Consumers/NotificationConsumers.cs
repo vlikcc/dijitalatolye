@@ -211,20 +211,38 @@ public sealed class EditorDecisionConsumer : BaseNotificationConsumer, IConsumer
     public async Task Consume(ConsumeContext<EditorDecisionMadeV1> context)
     {
         var msg = context.Message;
-        var (title, body) = msg.Decision switch
-        {
-            EditorDecision.Approved => ("İçeriğiniz onaylandı", "Editör içeriğinizi onayladı, yayına alındı."),
-            EditorDecision.Rejected => ("İçeriğiniz reddedildi", $"Editör içeriğinizi reddetti. Yorum: {msg.Comment ?? "-"}"),
-            EditorDecision.RevisionRequested => ("Revizyon istendi", $"Editör revizyon istedi. Yorum: {msg.Comment ?? "-"}"),
-            _ => ("Karar verildi", "Editör inceleme tamamlandı."),
-        };
-        // İçerik sahibi UserId'sini event'te taşımıyoruz; pratikte Content service ile join gerek.
-        // V1: ContentId'yi link olarak bildirim akışında yayınla, kullanıcı kendi panelinden görsün.
-        // (UserId resolve etmek için ileride Content snapshot servisi eklenebilir.)
         Logger.LogInformation("EditorDecisionMade: content={Content} decision={Decision}", msg.ContentId, msg.Decision);
-        _ = title;
-        _ = body;
-        await Task.CompletedTask;
+
+        var notice = BuildNotice(msg);
+        if (notice is null)
+            return;
+        if (msg.AuthorUserId is not { } authorId)
+        {
+            // Yazar alanı eklenmeden önce yayınlanmış mesaj: kime gideceği bilinmiyor.
+            Logger.LogWarning("EditorDecisionMade yazar bilgisi içermiyor, bildirim atlandı: content={Content}", msg.ContentId);
+            return;
+        }
+
+        await EmitAsync(authorId, notice.Value.Type, notice.Value.Title, notice.Value.Body,
+            $"/teacher/contents/{msg.ContentId}", context.CancellationToken);
+    }
+
+    /// <summary>
+    /// Karar bildirimi. Onay için <c>null</c>: onaylanan içerik hemen yayına alınır ve yazara
+    /// <see cref="ContentPublishedConsumer"/> "İçeriğiniz yayında!" bildirimini zaten gönderir.
+    /// </summary>
+    internal static (string Type, string Title, string Body)? BuildNotice(EditorDecisionMadeV1 msg)
+    {
+        var name = string.IsNullOrWhiteSpace(msg.Title) ? "İçeriğiniz" : $"\"{msg.Title}\" içeriğiniz";
+        var note = string.IsNullOrWhiteSpace(msg.Comment) ? string.Empty : $" Editör notu: {msg.Comment.Trim()}";
+        return msg.Decision switch
+        {
+            EditorDecision.RevisionRequested => ("ContentRevisionRequested", "Revizyon istendi",
+                $"{name} için editör revizyon istedi.{note} Düzenleyip yeniden gönderebilirsiniz."),
+            EditorDecision.Rejected => ("ContentRejected", "İçeriğiniz reddedildi",
+                $"{name} editör tarafından reddedildi.{note}"),
+            _ => null,
+        };
     }
 }
 

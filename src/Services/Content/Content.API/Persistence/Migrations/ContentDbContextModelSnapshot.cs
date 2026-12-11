@@ -103,6 +103,9 @@ namespace DijitalAtolye.Content.API.Persistence.Migrations
                     b.Property<int?>("DurationMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("EditorNote")
+                        .HasColumnType("text");
+
                     b.Property<string>("GeneratedByModel")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");

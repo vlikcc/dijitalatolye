@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -138,6 +138,18 @@ interface OutcomeStat {
           </div>
         }
 
+        @if (editorNoteBox(); as box) {
+          <div class="editor-note mt-6 rounded-xl border px-4 py-3" [class]="box.tone === 'rose' ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'" role="note">
+            <div class="flex items-start gap-2.5">
+              <mat-icon class="mt-0.5" [class]="box.tone === 'rose' ? '!text-rose-600' : '!text-amber-600'" style="font-size:20px;width:20px;height:20px">rate_review</mat-icon>
+              <div>
+                <p class="text-sm font-semibold" [class]="box.tone === 'rose' ? 'text-rose-800' : 'text-amber-900'">{{ box.title }}</p>
+                <p class="editor-note-text text-sm mt-0.5 whitespace-pre-line" [class]="box.tone === 'rose' ? 'text-rose-700' : 'text-amber-800'">{{ box.text }}</p>
+              </div>
+            </div>
+          </div>
+        }
+
         @if (actionError()) {
           <div class="mt-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ actionError() }}</div>
         }
@@ -187,6 +199,26 @@ export class TeacherContentDetailComponent implements OnInit {
   readonly busy = signal(false);
   readonly stats = signal<ContentStats | null>(null);
   readonly outcomes = signal<OutcomeStat[]>([]);
+
+  /**
+   * Editörün notu: revizyon istendiğinde (ve revize edilirken taslakta) sarı, reddedildiğinde kırmızı kutu.
+   * Revizyon isteğinde not yoksa bile kutu gösterilir ki yazar ne yapacağını bilsin.
+   */
+  readonly editorNoteBox = computed<{ title: string; text: string; tone: 'amber' | 'rose' } | null>(() => {
+    const c = this.content();
+    if (!c) return null;
+    const note = c.editorNote?.trim() || null;
+    if (c.state === 'RevisionRequested') {
+      return { title: 'Editörün revizyon notu', text: note ?? 'Editör ayrıca not bırakmadı.', tone: 'amber' };
+    }
+    if (c.state === 'Draft' && note) {
+      return { title: 'Editörün revizyon notu', text: note, tone: 'amber' };
+    }
+    if (c.state === 'Rejected') {
+      return { title: 'Editörün red gerekçesi', text: note ?? 'Editör ayrıca gerekçe yazmadı.', tone: 'rose' };
+    }
+    return null;
+  });
 
   canEdit(): boolean {
     const s = this.content()?.state;

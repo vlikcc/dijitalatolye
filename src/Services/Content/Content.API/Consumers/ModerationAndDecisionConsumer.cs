@@ -108,6 +108,7 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
             case EditorDecision.Approved:
                 if (content.State == ContentState.EditorReviewing)
                 {
+                    content.SetEditorNote(null);
                     content.TransitionTo(ContentState.Approved);
                     if (content.CanTransitionTo(ContentState.Published))
                     {
@@ -122,12 +123,18 @@ public sealed class EditorDecisionMadeConsumer : IConsumer<EditorDecisionMadeV1>
 
             case EditorDecision.Rejected:
                 if (content.State == ContentState.EditorReviewing)
+                {
+                    content.SetEditorNote(msg.Comment);
                     content.TransitionTo(ContentState.Rejected);
+                }
                 break;
 
             case EditorDecision.RevisionRequested:
                 if (content.State == ContentState.EditorReviewing)
+                {
+                    content.SetEditorNote(msg.Comment);
                     content.TransitionTo(ContentState.RevisionRequested);
+                }
                 break;
         }
 

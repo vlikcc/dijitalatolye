@@ -134,6 +134,8 @@ public static class ContentEndpoints
             }
 
             var current_v = content.Versions.First(v => v.Id == content.CurrentVersionId);
+            // Yeniden gönderim: önceki editör notu artık bu sürüme ait değil.
+            content.SetEditorNote(null);
 
             // Guard-önce-AI: temiz tarama yoksa AI tetiklenmez; GuardScanning'de beklenir.
             if (GuardScanStatuses.IsCleanForAiModeration(current_v.GuardScanStatus))
@@ -174,6 +176,7 @@ public static class ContentEndpoints
                     State = c.State.ToString(),
                     Status = c.State.ToString(),
                     c.AutoRejectReason,
+                    c.EditorNote,
                     Subjects = c.Subjects,
                     GradeLevels = c.GradeLevels,
                     Grade = FormatGradeLevels(c.GradeLevels),

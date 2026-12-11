@@ -39,6 +39,8 @@ export function formatContentGradeLevels(gradeLevels?: number[] | null): string 
 export interface ContentDetail extends ContentSummary {
   description?: string | null;
   autoRejectReason?: string | null;
+  /** Editörün son revizyon/red notu (yeniden gönderilince veya onaylanınca temizlenir). */
+  editorNote?: string | null;
   difficulty?: string | null;
   durationMinutes?: number | null;
   outcomeCodes: string[];
