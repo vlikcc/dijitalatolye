@@ -9,6 +9,7 @@ import { IconDirective } from '@shared/ui/icon.directive';
 import { ConfirmService } from '@shared/ui/confirm.service';
 import { ToastService } from '@shared/ui/toast.service';
 import { typeMeta } from '@shared/ui/atolye';
+import { DraftCoverService } from '@shared/ui/draft-cover.service';
 import { CRITERIA } from './criteria';
 
 interface LlmRow { label: string; value: string | null; depth: number; header: boolean; }
@@ -77,7 +78,7 @@ type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
                   <div class="notice"><svg daIcon="info"></svg> Önizleme hazırlanıyor…</div>
                 }
 
-                <div class="rv-info card"><img [src]="meta().cover" alt="Kapak" />
+                <div class="rv-info card"><img [src]="draftCover() ?? meta().cover" alt="Kapak" (error)="draftCover.set(null)" />
                   <div><h3>{{ item()!.title }}</h3>
                     @if (content()?.source === 'AiStudio') { <span class="tag tg-violet">AI Oyun Stüdyosu ile üretildi{{ content()!.generatedByModel ? ' · ' + content()!.generatedByModel : '' }}</span> }
                     <dl class="kv small">
@@ -175,6 +176,7 @@ export class EditorReviewComponent implements OnInit {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly draftCovers = inject(DraftCoverService);
 
   readonly formatContentSubjects = formatContentSubjects;
   readonly formatContentGradeLevels = formatContentGradeLevels;
@@ -191,6 +193,8 @@ export class EditorReviewComponent implements OnInit {
   readonly error = signal('');
 
   readonly meta = computed(() => typeMeta(this.content()?.type));
+  /** Paketteki kapak (imzalı URL); yoksa türün varsayılan görseli. */
+  readonly draftCover = signal<string | null>(null);
   readonly criteria = computed(() => CRITERIA[this.content()?.type ?? 'Game'] ?? []);
   /** Kriter durumları: pass / fail (işaretsizse yok). */
   readonly crit = signal<Record<string, 'pass' | 'fail'>>({});
@@ -265,6 +269,7 @@ export class EditorReviewComponent implements OnInit {
         if (data.contentId) {
           this.loadContent(data.contentId);
           this.loadPreview(data.contentId);
+          this.draftCovers.url(data.contentId).subscribe((url) => this.draftCover.set(url));
         }
       },
     });

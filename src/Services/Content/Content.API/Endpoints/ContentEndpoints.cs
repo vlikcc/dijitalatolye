@@ -365,6 +365,50 @@ public static class ContentEndpoints
             return Results.Ok(new { url = $"{publicBase}/{publishedBucket}/{result.EntryKey}" });
         }).RequireAuthorization(Policies.EditorOrAbove);
 
+        // Yayın öncesi kapak: kapak paket yayına açılırken seçildiği için sahibi ve editör o zamana kadar
+        // varsayılan görseli görüyordu. Aynı kuralla paketten seçilen kapağın kısa ömürlü URL'ini döndürür;
+        // <img> isteği Bearer taşıyamadığından görsel imzalı URL'den yüklenir.
+        contents.MapGet("/{id:guid}/draft-cover-url", async (
+            Guid id,
+            ContentDbContext db,
+            ICurrentUser current,
+            DraftCoverService covers,
+            PlayPresignClient presign,
+            ILoggerFactory loggers,
+            CancellationToken ct) =>
+        {
+            var content = await db.Contents.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
+            if (content is null)
+                return Results.NotFound();
+            if (!CanReadContent(content, current))
+                return Results.Forbid();
+            if (content.CurrentVersionId is null)
+                return Results.NotFound();
+            var version = await db.Versions.AsNoTracking()
+                .FirstOrDefaultAsync(v => v.Id == content.CurrentVersionId, ct);
+            if (version is null)
+                return Results.NotFound();
+
+            bool hasCover;
+            try
+            {
+                hasCover = await covers.EnsureAsync(version, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                loggers.CreateLogger("DraftCover").LogWarning(ex, "Taslak kapak hazırlanamadı: içerik {ContentId}", id);
+                return Results.NotFound();
+            }
+            if (!hasCover)
+                return Results.NotFound();
+
+            var url = await presign.Client.PresignedGetObjectAsync(new PresignedGetObjectArgs()
+                .WithBucket(version.StorageBucket)
+                .WithObject(DraftCoverService.KeyFor(version.Id))
+                .WithExpiry((int)TimeSpan.FromHours(1).TotalSeconds));
+            return Results.Ok(new { url });
+        });
+
         // Taslak/red içerik silme: yalnızca yayınlanmamış sahip durumları. Versiyonlar cascade,
         // MinIO nesneleri best-effort temizlenir. İçerik tamamen sistemden kalkar.
         contents.MapDelete("/{id:guid}", async (
@@ -372,6 +416,7 @@ public static class ContentEndpoints
             ICurrentUser current,
             ContentDbContext db,
             IMinioClient minio,
+            DraftCoverService covers,
             CancellationToken ct) =>
         {
             if (current.UserId is null)
@@ -387,7 +432,10 @@ public static class ContentEndpoints
 
             // MinIO temizliği (best-effort; eksik nesne silmeyi engellemesin).
             foreach (var v in content.Versions)
+            {
                 await TryRemoveObjectAsync(minio, v.StorageBucket, v.StorageKey, ct);
+                await covers.RemoveAsync(v, ct);
+            }
             if (!string.IsNullOrWhiteSpace(content.PublishedBucket) && !string.IsNullOrWhiteSpace(content.PublishedKey))
                 await TryRemoveObjectAsync(minio, content.PublishedBucket!, content.PublishedKey!, ct);
             if (!string.IsNullOrWhiteSpace(content.CoverImageBucket) && !string.IsNullOrWhiteSpace(content.CoverImageKey))

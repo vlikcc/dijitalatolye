@@ -10,6 +10,7 @@ import { ConfirmService } from '@shared/ui/confirm.service';
 import { ToastService } from '@shared/ui/toast.service';
 import { statusBadge } from '@shared/ui/status';
 import { STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, stageClass, stageOf } from '@shared/ui/atolye';
+import { DraftCoverService } from '@shared/ui/draft-cover.service';
 
 interface ContentItem {
   id: string;
@@ -75,7 +76,7 @@ const KEY_TO_TYPE: Record<TypeKey, ContentType> = { game: 'Game', ebook: 'EBook'
               </div>
               <div class="ccard-frame">
                 <div class="ccard-cover cover-{{ meta().key }}">
-                  <a [routerLink]="viewLink(c)" tabindex="-1" aria-hidden="true"><img [src]="c.hasCover && !failedCovers().has(c.id) ? coverUrl(c.id) : meta().cover" [alt]="c.title" loading="lazy" (error)="coverFailed(c.id)" /></a>
+                  <a [routerLink]="viewLink(c)" tabindex="-1" aria-hidden="true"><img [src]="coverSrc(c)" [alt]="c.title" loading="lazy" (error)="coverFailed(c.id)" /></a>
                 </div>
               </div>
             </div>
@@ -119,13 +120,15 @@ export class MyContentsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly draftCovers = inject(DraftCoverService);
 
   readonly tabs = TABS;
   readonly typeMeta = TYPE_META;
   readonly gradeLabel = gradeLabel;
-  readonly coverUrl = coverUrl;
   /** Yüklenemeyen kapaklar varsayılan görsele düşer. */
   readonly failedCovers = signal<ReadonlySet<string>>(new Set());
+  /** Yayına alınmamış içeriklerin paketteki kapağı (içerik id → imzalı URL). */
+  readonly draftCoverUrls = signal<ReadonlyMap<string, string>>(new Map());
   readonly stageCls = stageClass;
   readonly stageOptions: SelectOption[] = STAGES.map((s) => ({ value: s, label: s }));
 
@@ -163,6 +166,13 @@ export class MyContentsComponent implements OnInit {
 
   coverFailed(id: string): void { this.failedCovers.update((s) => new Set(s).add(id)); }
 
+  /** Yayındaki içerik yayın kapağını, diğerleri paketteki kapak.png'yi gösterir; ikisi de yoksa türün varsayılanı. */
+  coverSrc(c: ContentItem): string {
+    if (this.failedCovers().has(c.id)) return this.meta().cover;
+    if (c.hasCover) return coverUrl(c.id);
+    return this.draftCoverUrls().get(c.id) ?? this.meta().cover;
+  }
+
   count(t: ContentType): number { return this.items().filter((c) => c.type === t).length; }
 
   setTab(t: ContentType): void {
@@ -188,9 +198,18 @@ export class MyContentsComponent implements OnInit {
     this.loading.set(true);
     this.error.set(false);
     this.api.get<ContentItem[]>('/contents/mine').subscribe({
-      next: (data) => { this.items.set(data ?? []); this.loading.set(false); },
+      next: (data) => { this.items.set(data ?? []); this.loading.set(false); this.loadDraftCovers(); },
       error: () => { this.error.set(true); this.loading.set(false); },
     });
+  }
+
+  private loadDraftCovers(): void {
+    for (const c of this.items()) {
+      if (c.hasCover || this.draftCoverUrls().has(c.id)) continue;
+      this.draftCovers.url(c.id).subscribe((url) => {
+        if (url) this.draftCoverUrls.update((m) => new Map(m).set(c.id, url));
+      });
+    }
   }
 
   revise(c: ContentItem): void {

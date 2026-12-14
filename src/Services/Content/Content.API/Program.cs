@@ -51,6 +51,7 @@ builder.Services.AddSingleton<IMinioClient>(_ => new MinioClient()
 builder.Services.AddScoped<DijitalAtolye.Content.API.Bundles.BundleValidator>();
 builder.Services.AddScoped<DijitalAtolye.Content.API.Bundles.BundleExtractor>();
 builder.Services.AddScoped<DijitalAtolye.Content.API.Bundles.PublishedBundleService>();
+builder.Services.AddSingleton<DijitalAtolye.Content.API.Bundles.DraftCoverService>();
 builder.Services.AddSingleton(sp => new ChunkedUploadStore(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddHostedService<ChunkedUploadJanitor>();
 
