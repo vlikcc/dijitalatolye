@@ -8,7 +8,7 @@ import { TypeIconComponent } from '@shared/ui/type-icon.component';
 import { SelectFieldComponent, SelectOption } from '@shared/ui/form-bits.component';
 import { ConfirmService } from '@shared/ui/confirm.service';
 import { ToastService } from '@shared/ui/toast.service';
-import { statusBadge } from '@shared/ui/status';
+import { deleteConfirmText, statusBadge } from '@shared/ui/status';
 import { STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, stageClass, stageOf } from '@shared/ui/atolye';
 import { DraftCoverService } from '@shared/ui/draft-cover.service';
 
@@ -98,9 +98,7 @@ const KEY_TO_TYPE: Record<TypeKey, ContentType> = { game: 'Game', ebook: 'EBook'
                 @if (canEdit(c.status)) {
                   <a class="act act-edit" [routerLink]="['/teacher/contents', c.id, 'edit']" aria-label="Düzenle" title="Düzenle"><svg daIcon="pencil"></svg></a>
                 }
-                @if (canDelete(c.status)) {
-                  <button type="button" class="act act-del" aria-label="Sil" title="Sil" [disabled]="busy()" (click)="remove(c)"><svg daIcon="trash"></svg></button>
-                }
+                <button type="button" class="act act-del" aria-label="Sil" title="Sil" [disabled]="busy()" (click)="remove(c)"><svg daIcon="trash"></svg></button>
               </div>
             </div>
           </article>
@@ -190,9 +188,6 @@ export class MyContentsComponent implements OnInit {
   }
 
   canEdit(s: ContentState): boolean { return s === 'Draft' || s === 'RevisionRequested'; }
-  canDelete(s: ContentState): boolean {
-    return s === 'Draft' || s === 'RevisionRequested' || s === 'AutoRejected' || s === 'Rejected';
-  }
 
   private load(): void {
     this.loading.set(true);
@@ -220,7 +215,7 @@ export class MyContentsComponent implements OnInit {
   }
 
   async remove(c: ContentItem): Promise<void> {
-    const ok = await this.confirm.ask({ title: 'İçeriği sil', text: `“${c.title}” kalıcı olarak silinecek. Bu işlem geri alınamaz.`, okText: 'Sil', danger: true });
+    const ok = await this.confirm.ask({ title: 'İçeriği sil', text: deleteConfirmText(c.title, c.status), okText: 'Sil', danger: true });
     if (!ok) return;
     this.busy.set(true);
     this.api.delete(`/contents/${c.id}`).subscribe({

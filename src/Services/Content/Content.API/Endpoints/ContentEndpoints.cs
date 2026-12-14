@@ -409,14 +409,18 @@ public static class ContentEndpoints
             return Results.Ok(new { url });
         });
 
-        // Taslak/red içerik silme: yalnızca yayınlanmamış sahip durumları. Versiyonlar cascade,
-        // MinIO nesneleri best-effort temizlenir. İçerik tamamen sistemden kalkar.
+        // İçerik silme: yazar kendi içeriğini her durumda (taslak, incelemede, yayında) kalıcı olarak siler.
+        // Sürümler cascade; paket, yayın/önizleme kopyaları ve kapaklar MinIO'dan best-effort temizlenir.
+        // ContentDeletedV1 ile arama dizininden çıkar ve bekleyen editör incelemesi iptal edilir.
         contents.MapDelete("/{id:guid}", async (
             Guid id,
             ICurrentUser current,
             ContentDbContext db,
             IMinioClient minio,
             DraftCoverService covers,
+            PublishedBundleService bundles,
+            IOutboxWriter outbox,
+            ILoggerFactory loggers,
             CancellationToken ct) =>
         {
             if (current.UserId is null)
@@ -426,20 +430,35 @@ public static class ContentEndpoints
                 return Results.NotFound();
             if (content.AuthorUserId != current.UserId)
                 return Results.Forbid();
-            if (content.State is not (ContentState.Draft or ContentState.RevisionRequested
-                or ContentState.AutoRejected or ContentState.Rejected))
-                return Results.Conflict(new { error = $"Bu durumda silinemez: {content.State}. Yalnızca yayınlanmamış taslak/red içerikler silinebilir." });
 
+            var previousState = content.State;
             // MinIO temizliği (best-effort; eksik nesne silmeyi engellemesin).
+            if (!string.IsNullOrWhiteSpace(content.CoverImageBucket) && !string.IsNullOrWhiteSpace(content.CoverImageKey)
+                && content.CoverImageBucket != bundles.PublishedBucket)
+                await TryRemoveObjectAsync(minio, content.CoverImageBucket!, content.CoverImageKey!, ct);
             foreach (var v in content.Versions)
             {
                 await TryRemoveObjectAsync(minio, v.StorageBucket, v.StorageKey, ct);
                 await covers.RemoveAsync(v, ct);
             }
-            if (!string.IsNullOrWhiteSpace(content.PublishedBucket) && !string.IsNullOrWhiteSpace(content.PublishedKey))
-                await TryRemoveObjectAsync(minio, content.PublishedBucket!, content.PublishedKey!, ct);
-            if (!string.IsNullOrWhiteSpace(content.CoverImageBucket) && !string.IsNullOrWhiteSpace(content.CoverImageKey))
-                await TryRemoveObjectAsync(minio, content.CoverImageBucket!, content.CoverImageKey!, ct);
+            try
+            {
+                // Yayındaki dosyalar (paketten seçilen kapak dahil) ve editör önizleme kopyaları.
+                await bundles.RemoveAsync(content, ct);
+                await bundles.RemovePreviewsAsync(content.Id, ct);
+            }
+            catch (Exception ex)
+            {
+                loggers.CreateLogger("ContentDelete").LogError(ex, "İçerik {ContentId} yayın dosyaları silinemedi", content.Id);
+            }
+
+            await outbox.WriteAsync(new ContentDeletedV1
+            {
+                ContentId = content.Id,
+                AuthorUserId = content.AuthorUserId,
+                Title = content.Title,
+                PreviousState = previousState.ToString(),
+            }, ct: ct);
 
             db.Likes.RemoveRange(db.Likes.Where(x => x.ContentId == id));
             db.Favorites.RemoveRange(db.Favorites.Where(x => x.ContentId == id));

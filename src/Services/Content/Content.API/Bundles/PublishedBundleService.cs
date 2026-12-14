@@ -79,10 +79,33 @@ public sealed class PublishedBundleService
     public async Task<int> RemoveAsync(Domain.Content content, CancellationToken ct)
     {
         var bucket = PublishedBucket;
+        var count = await RemovePrefixAsync(bucket, PrefixOf(content.Id), ct);
+
+        if (content.PublishedBucket == bucket)
+        {
+            content.PublishedBucket = null;
+            content.PublishedKey = null;
+        }
+        if (content.CoverImageBucket == bucket)
+        {
+            content.CoverImageBucket = null;
+            content.CoverImageKey = null;
+        }
+        _logger.LogInformation("İçerik {ContentId} yayın dosyaları silindi: {Count} nesne", content.Id, count);
+        return count;
+    }
+
+    /// <summary>Editör önizlemesi için açılmış geçici kopyaları (<c>preview/{içerik}/…</c>) siler.</summary>
+    /// <returns>Silinen nesne sayısı.</returns>
+    public Task<int> RemovePreviewsAsync(Guid contentId, CancellationToken ct) =>
+        RemovePrefixAsync(PublishedBucket, $"preview/{contentId:N}/", ct);
+
+    private async Task<int> RemovePrefixAsync(string bucket, string prefix, CancellationToken ct)
+    {
         var keys = new List<string>();
         await foreach (var item in _minio.ListObjectsEnumAsync(new ListObjectsArgs()
             .WithBucket(bucket)
-            .WithPrefix(PrefixOf(content.Id))
+            .WithPrefix(prefix)
             .WithRecursive(true), ct))
         {
             if (!item.IsDir)
@@ -98,18 +121,6 @@ public sealed class PublishedBundleService
             foreach (var e in errors)
                 _logger.LogWarning("Yayın dosyası silinemedi: {Bucket}/{Key}: {Message}", bucket, e.Key, e.Message);
         }
-
-        if (content.PublishedBucket == bucket)
-        {
-            content.PublishedBucket = null;
-            content.PublishedKey = null;
-        }
-        if (content.CoverImageBucket == bucket)
-        {
-            content.CoverImageBucket = null;
-            content.CoverImageKey = null;
-        }
-        _logger.LogInformation("İçerik {ContentId} yayın dosyaları silindi: {Count} nesne", content.Id, keys.Count);
         return keys.Count;
     }
 }

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ApiService } from '@core/api/api.service';
+import { deleteConfirmText } from '@shared/ui/status';
 import {
   formatContentGradeLevels, formatContentSubjects, type ContentDetail,
 } from '@core/api/contracts';
@@ -224,15 +225,13 @@ export class TeacherContentDetailComponent implements OnInit {
     const s = this.content()?.state;
     return s === 'Draft' || s === 'RevisionRequested';
   }
-  canDelete(): boolean {
-    const s = this.content()?.state;
-    return s === 'Draft' || s === 'RevisionRequested' || s === 'AutoRejected' || s === 'Rejected';
-  }
+  /** Yazar içeriğini her durumda silebilir (sunucu yalnızca yazara izin verir). */
+  canDelete(): boolean { return !!this.content(); }
 
   remove(): void {
     const c = this.content();
     if (!c) return;
-    if (!confirm(`"${c.title}" içeriği silinsin mi? Bu işlem geri alınamaz.`)) return;
+    if (!confirm(deleteConfirmText(c.title, c.state ?? ''))) return;
     this.busy.set(true);
     this.actionError.set(null);
     this.api.delete(`/contents/${c.id}`).subscribe({

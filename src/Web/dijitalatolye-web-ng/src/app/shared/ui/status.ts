@@ -22,3 +22,24 @@ export function statusBadge(s: ContentState | string): { label: string; cls: str
     default: return { label: 'İnceleme Bekliyor', cls: 'st-pending' };
   }
 }
+
+/**
+ * Silme onayı metni. Yazar içeriğini her durumda silebilir; yayındaki içerik katalogdan da kalkar ve
+ * öğrencilere verilmiş ödevlerde açılmaz, incelemedeki içerik editör kuyruğundan çıkar.
+ */
+export function deleteConfirmText(title: string, s: ContentState | string): string {
+  const base = `“${title}” kalıcı olarak silinecek. Bu işlem geri alınamaz.`;
+  switch (s) {
+    case 'Published':
+    case 'Approved':
+      return `${base} İçerik yayından da kalkar; beğeni, yorum ve puanları silinir, bu içerikle verilmiş ödevler açılmaz.`;
+    case 'Submitted':
+    case 'GuardScanning':
+    case 'AIReviewing':
+    case 'AIReviewed':
+    case 'EditorReviewing':
+      return `${base} İnceleme süreci iptal edilir.`;
+    default:
+      return base;
+  }
+}
