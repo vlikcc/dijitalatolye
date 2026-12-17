@@ -1189,15 +1189,15 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:?MONGO_PASSWORD is required}"
       MONGO_INITDB_ROOT_USERNAME: "${MONGO_USER:-dijitalatolye}"
     healthcheck:
-      interval: "10s"
-      retries: 20
+      interval: "15s"
+      retries: 10
       test:
         - "CMD"
         - "mongosh"
         - "--quiet"
         - "--eval"
         - "db.adminCommand('ping').ok"
-      timeout: "5s"
+      timeout: "30s"
     image: "mongo:7"
     logging:
       driver: "json-file"

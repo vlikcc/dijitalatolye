@@ -129,9 +129,10 @@ services:
       - mongo-data:/data/db
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
+      # mongosh'un açılışı yük altında 5 sn'yi aşıyor; kısa sınır sağlıklı Mongo'yu "unhealthy" yapıp deploy'u yarıda bırakır.
+      interval: 15s
+      timeout: 30s
+      retries: 10
     mem_limit: 1536m
     <<: *data-defaults
 
