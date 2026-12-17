@@ -409,11 +409,13 @@ public static class ContentEndpoints
             return Results.Ok(new { url });
         });
 
-        // İçerik silme: yazar kendi içeriğini her durumda (taslak, incelemede, yayında) kalıcı olarak siler.
+        // İçerik silme: yazar kendi içeriğini her durumda (taslak, incelemede, yayında) kalıcı olarak siler;
+        // editör ve admin de erişebildiği her içeriği silebilir, yazara gerekçeyle bildirim gider.
         // Sürümler cascade; paket, yayın/önizleme kopyaları ve kapaklar MinIO'dan best-effort temizlenir.
         // ContentDeletedV1 ile arama dizininden çıkar ve bekleyen editör incelemesi iptal edilir.
         contents.MapDelete("/{id:guid}", async (
             Guid id,
+            [FromBody] DeleteContentRequest? body,
             ICurrentUser current,
             ContentDbContext db,
             IMinioClient minio,
@@ -425,10 +427,13 @@ public static class ContentEndpoints
         {
             if (current.UserId is null)
                 return Results.Unauthorized();
+            var reason = string.IsNullOrWhiteSpace(body?.Reason) ? null : body!.Reason!.Trim();
+            if (reason is { Length: > PublicationEndpoints.ReasonMaxLength })
+                return Results.BadRequest(new { error = $"Gerekçe en fazla {PublicationEndpoints.ReasonMaxLength} karakter olabilir." });
             var content = await db.Contents.Include(c => c.Versions).FirstOrDefaultAsync(c => c.Id == id, ct);
             if (content is null)
                 return Results.NotFound();
-            if (content.AuthorUserId != current.UserId)
+            if (!CanDeleteContent(content, current))
                 return Results.Forbid();
 
             var previousState = content.State;
@@ -458,6 +463,8 @@ public static class ContentEndpoints
                 AuthorUserId = content.AuthorUserId,
                 Title = content.Title,
                 PreviousState = previousState.ToString(),
+                DeletedByUserId = current.UserId.Value,
+                Reason = reason,
             }, ct: ct);
 
             db.Likes.RemoveRange(db.Likes.Where(x => x.ContentId == id));
@@ -905,6 +912,15 @@ public static class ContentEndpoints
         return false;
     }
 
+    /// <summary>Yazar kendi içeriğini, editör ve admin ise görebildiği her içeriği silebilir (başkasının taslağı editöre kapalıdır).</summary>
+    public static bool CanDeleteContent(Domain.Content content, ICurrentUser current)
+    {
+        if (content.AuthorUserId == current.UserId)
+            return true;
+        var isEditorOrAbove = current.IsInRole(Roles.Editor) || current.IsInRole(Roles.Admin) || current.IsInRole(Roles.SuperAdmin);
+        return isEditorOrAbove && CanReadContent(content, current);
+    }
+
     private static string BuildSampleText(BundleSample sample)
     {
         var sb = new System.Text.StringBuilder();
@@ -1115,3 +1131,6 @@ public sealed record MetadataExtractResponse(
     string Sha256,
     AiExtractedMetadataDto Metadata,
     int FilesScanned);
+
+/// <summary>Silme gerekçesi (isteğe bağlı); başkasının içeriğini silen editör/adminin notu yazara iletilir.</summary>
+public sealed record DeleteContentRequest(string? Reason);

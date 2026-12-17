@@ -225,7 +225,7 @@ export class TeacherContentDetailComponent implements OnInit {
     const s = this.content()?.state;
     return s === 'Draft' || s === 'RevisionRequested';
   }
-  /** Yazar içeriğini her durumda silebilir (sunucu yalnızca yazara izin verir). */
+  /** Yazar içeriğini her durumda silebilir (sunucu yazara, editöre ve admine izin verir). */
   canDelete(): boolean { return !!this.content(); }
 
   remove(): void {

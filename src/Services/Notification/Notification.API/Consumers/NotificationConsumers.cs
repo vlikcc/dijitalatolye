@@ -276,6 +276,23 @@ public sealed class ContentUnpublishedConsumer : BaseNotificationConsumer, ICons
     }
 }
 
+public sealed class ContentDeletedConsumer : BaseNotificationConsumer, IConsumer<ContentDeletedV1>
+{
+    public ContentDeletedConsumer(NotificationDbContext db, IEmailSender email, IHtmlTemplateRenderer templates, IHubContext<NotificationsHub> hub, ILogger<ContentDeletedConsumer> logger, DijitalAtolye.Notification.API.Push.IPushSender push)
+        : base(db, email, templates, hub, logger, push) { }
+
+    public async Task Consume(ConsumeContext<ContentDeletedV1> context)
+    {
+        var msg = context.Message;
+        if (msg.DeletedByUserId is null || msg.DeletedByUserId == msg.AuthorUserId)
+            return; // yazar kendi içeriğini sildi
+        var reason = string.IsNullOrWhiteSpace(msg.Reason) ? string.Empty : $" Gerekçe: {msg.Reason}";
+        await EmitAsync(msg.AuthorUserId, "ContentDeleted", "İçeriğiniz silindi",
+            $"\"{msg.Title}\" içeriğiniz editör ekibi tarafından kalıcı olarak silindi.{reason}",
+            "/teacher/contents", context.CancellationToken);
+    }
+}
+
 public sealed class AssignmentCompletedConsumer : BaseNotificationConsumer, IConsumer<AssignmentCompletedV1>
 {
     public AssignmentCompletedConsumer(NotificationDbContext db, IEmailSender email, IHtmlTemplateRenderer templates, IHubContext<NotificationsHub> hub, ILogger<AssignmentCompletedConsumer> logger, DijitalAtolye.Notification.API.Push.IPushSender push)

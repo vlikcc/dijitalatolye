@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace DijitalAtolye.Review.API.Consumers;
 
 /// <summary>
-/// Yazar içeriği incelemedeyken silerse bekleyen kayıt editör kuyruğundan çıkar (İptal).
-/// Karara bağlanmış kayıtlar editör geçmişi için olduğu gibi kalır.
+/// Silinen içeriğin tüm inceleme kayıtlarını İptal yapar: bekleyenler editör kuyruğundan, karara bağlanmışlar
+/// karar geçmişinden çıkar. Karar bilgisi kayıtta kalır; editörün haftalık sayıları bu yüzden değişmez.
 /// </summary>
 public sealed class ContentDeletedConsumer : IConsumer<ContentDeletedV1>
 {
@@ -24,14 +24,14 @@ public sealed class ContentDeletedConsumer : IConsumer<ContentDeletedV1>
     public async Task Consume(ConsumeContext<ContentDeletedV1> context)
     {
         var contentId = context.Message.ContentId;
-        var pending = await _db.ReviewItems
-            .Where(r => r.ContentId == contentId && (r.Status == ReviewStatus.Queued || r.Status == ReviewStatus.Assigned))
+        var items = await _db.ReviewItems
+            .Where(r => r.ContentId == contentId && r.Status != ReviewStatus.Cancelled)
             .ToListAsync(context.CancellationToken);
-        if (pending.Count == 0)
+        if (items.Count == 0)
             return;
-        foreach (var item in pending)
+        foreach (var item in items)
             item.Status = ReviewStatus.Cancelled;
         await _db.SaveChangesAsync(context.CancellationToken);
-        _logger.LogInformation("Silinen içerik {ContentId} için {Count} inceleme kaydı iptal edildi", contentId, pending.Count);
+        _logger.LogInformation("Silinen içerik {ContentId} için {Count} inceleme kaydı iptal edildi", contentId, items.Count);
     }
 }

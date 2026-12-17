@@ -7,6 +7,7 @@ import { ContentType, formatContentGradeLevels, formatContentSubjects } from '@c
 import { AccountSideComponent } from '@layouts/shell/account-side.component';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { ConfirmService } from '@shared/ui/confirm.service';
+import { PublicationService } from '@shared/ui/publication.service';
 import { ToastService } from '@shared/ui/toast.service';
 import { typeMeta } from '@shared/ui/atolye';
 import { DraftCoverService } from '@shared/ui/draft-cover.service';
@@ -161,6 +162,7 @@ type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
                   <button type="button" class="btn btn-success" [disabled]="busy()" (click)="decide('Approved')"><svg daIcon="check"></svg>Yayınla</button>
                 </div>
                 <button type="button" class="btn btn-danger-outline btn-block" [disabled]="busy()" (click)="decide('Rejected')"><svg daIcon="x"></svg>Reddet</button>
+                <button type="button" class="btn btn-ghost btn-block" [disabled]="busy()" (click)="remove()"><svg daIcon="trash"></svg>Kalıcı olarak sil</button>
               </div>
             </div>
           </section>
@@ -176,6 +178,7 @@ export class EditorReviewComponent implements OnInit {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+  private readonly publication = inject(PublicationService);
   private readonly draftCovers = inject(DraftCoverService);
 
   readonly formatContentSubjects = formatContentSubjects;
@@ -330,6 +333,15 @@ export class EditorReviewComponent implements OnInit {
       next: () => { this.busy.set(false); this.loadContent(contentId); },
       error: () => this.busy.set(false),
     });
+  }
+
+  /** Karar vermeden içeriği kalıcı olarak siler; inceleme kaydı da kuyruktan çıkar. */
+  async remove(): Promise<void> {
+    const it = this.item();
+    if (!it) return;
+    this.busy.set(true);
+    if (await this.publication.remove(it.contentId, it.title, 'EditorReviewing')) this.router.navigate(['/editor/queue']);
+    this.busy.set(false);
   }
 
   /**

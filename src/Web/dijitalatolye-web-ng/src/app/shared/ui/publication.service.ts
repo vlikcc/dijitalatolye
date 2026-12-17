@@ -2,9 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
 import { ConfirmService } from './confirm.service';
+import { deleteConfirmText } from './status';
 import { ToastService } from './toast.service';
 
-/** Editör/admin: yayındaki içeriği yayından kaldırma ve yeniden yayına alma (onay + bildirim mesajı). */
+/** Editör/admin: içeriği yayından kaldırma, yeniden yayına alma ve kalıcı olarak silme (onay + bildirim mesajı). */
 @Injectable({ providedIn: 'root' })
 export class PublicationService {
   private readonly api = inject(ApiService);
@@ -27,6 +28,26 @@ export class PublicationService {
       return true;
     } catch (e) {
       this.toast.show(errorText(e, 'İçerik yayından kaldırılamadı.'), 'error');
+      return false;
+    }
+  }
+
+  /** Onay alır ve herhangi bir içeriği kalıcı olarak siler (yazara bildirim gider); başarılıysa true. */
+  async remove(id: string, title: string, state: string): Promise<boolean> {
+    const reason = await this.confirm.askWithReason({
+      title: 'İçeriği sil',
+      text: `${deleteConfirmText(title, state)} Yazara bildirim gönderilir.`,
+      okText: 'Sil',
+      danger: true,
+      reason: { label: 'Gerekçe (yazara iletilir, isteğe bağlı)', placeholder: 'Örn. telif hakkı ihlali var', maxLength: 500 },
+    });
+    if (reason === null) return false;
+    try {
+      await firstValueFrom(this.api.delete(`/contents/${id}`, { reason: reason || null }));
+      this.toast.show('İçerik silindi.', 'success');
+      return true;
+    } catch (e) {
+      this.toast.show(errorText(e, 'İçerik silinemedi.'), 'error');
       return false;
     }
   }

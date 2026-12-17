@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '@core/api/api.service';
 import { ContentType } from '@core/api/contracts';
@@ -92,6 +93,8 @@ export class EditorQueueComponent implements OnInit, OnDestroy {
   readonly per = signal(10);
   private timer?: ReturnType<typeof setInterval>;
   private readonly requested = new Set<string>();
+  /** İçeriği silinmiş kayıtlar (içerik servisi 404 döndü); sonraki yenilemelerde de gösterilmez. */
+  private readonly deleted = new Set<string>();
 
   /** Kuyruk satırı: içerik servisinden gelen tür/ders/sınıf bilgisiyle zenginleştirilir. */
   readonly rows = computed(() => {
@@ -140,7 +143,7 @@ export class EditorQueueComponent implements OnInit, OnDestroy {
 
   private load(): void {
     this.api.get<QueueItem[]>('/review/queue').subscribe({
-      next: (data) => { this.items.set(data ?? []); this.loading.set(false); this.loadMetas(); },
+      next: (data) => { this.items.set((data ?? []).filter((it) => !this.deleted.has(it.contentId))); this.loading.set(false); this.loadMetas(); },
       error: () => this.loading.set(false),
     });
   }
@@ -151,6 +154,11 @@ export class EditorQueueComponent implements OnInit, OnDestroy {
       this.requested.add(it.contentId);
       this.api.get<ContentMeta>(`/contents/${it.contentId}`).subscribe({
         next: (m) => this.metas.update((all) => ({ ...all, [it.contentId]: m })),
+        error: (e: HttpErrorResponse) => {
+          if (e.status !== 404) return;
+          this.deleted.add(it.contentId);
+          this.items.update((all) => all.filter((x) => x.contentId !== it.contentId));
+        },
       });
       this.draftCovers.url(it.contentId).subscribe((url) => {
         if (url) this.covers.update((all) => ({ ...all, [it.contentId]: url }));

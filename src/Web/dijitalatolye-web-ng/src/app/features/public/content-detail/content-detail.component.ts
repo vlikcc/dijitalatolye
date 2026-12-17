@@ -70,6 +70,8 @@ interface Comment { id: string; body: string; userId: string; createdAt: string;
                   <p class="muted">Yayından kaldırılan içerik katalogdan ve aramadan çıkar, oynatma bağlantısı kapanır.</p>
                   <button type="button" class="btn btn-danger-outline btn-sm" [disabled]="busy()" (click)="unpublish()"><svg daIcon="eye"></svg>Yayından kaldır</button>
                 }
+                <p class="muted">Silinen içerik geri getirilemez.</p>
+                <button type="button" class="btn btn-danger-outline btn-sm" [disabled]="busy()" (click)="remove()"><svg daIcon="trash"></svg>Kalıcı olarak sil</button>
               </aside>
             }
           </div>
@@ -225,6 +227,14 @@ export class ContentDetailComponent implements OnInit {
     if (!c || !id) return;
     this.busy.set(true);
     if (await this.publication.republish(id, c.title)) this.state.set('Published');
+    this.busy.set(false);
+  }
+
+  async remove(): Promise<void> {
+    const c = this.content(); const id = this.contentId();
+    if (!c || !id) return;
+    this.busy.set(true);
+    if (await this.publication.remove(id, c.title, this.state())) this.router.navigate(['/discover'], { replaceUrl: true });
     this.busy.set(false);
   }
 

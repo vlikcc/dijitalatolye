@@ -4,7 +4,7 @@ using MassTransit;
 
 namespace DijitalAtolye.Search.API.Consumers;
 
-/// <summary>Yazarın sildiği içeriği arama dizininden çıkarır (dizinde değilse etkisizdir).</summary>
+/// <summary>Silinen içeriği arama dizininden çıkarır (dizinde değilse etkisizdir).</summary>
 public sealed class ContentDeletedSearchConsumer : IConsumer<ContentDeletedV1>
 {
     private readonly ISearchIndexer _indexer;

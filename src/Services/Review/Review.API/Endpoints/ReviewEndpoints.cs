@@ -67,6 +67,8 @@ public static class ReviewEndpoints
                 return Results.NotFound();
             if (item.Status == ReviewStatus.Decided)
                 return Results.Conflict("Karar verilmiş.");
+            if (item.Status == ReviewStatus.Cancelled)
+                return Results.Conflict("İçerik silinmiş.");
             if (item.AssignedEditorId is not null && item.AssignedEditorId != current.UserId)
             {
                 return Results.Forbid();
@@ -102,8 +104,9 @@ public static class ReviewEndpoints
 
             var pending = await db.ReviewItems.CountAsync(r => r.Status == ReviewStatus.Queued, ct);
 
+            // Sonradan silinen içeriklerin kararları (İptal) da yapılan iş olarak sayılır.
             var history = await db.ReviewItems.AsNoTracking()
-                .Where(r => r.Status == ReviewStatus.Decided && r.AssignedEditorId == current.UserId)
+                .Where(r => r.DecidedAtUtc != null && r.AssignedEditorId == current.UserId)
                 .ToListAsync(ct);
 
             var reviewedToday = history.Count(r => r.DecidedAtUtc >= todayStart);

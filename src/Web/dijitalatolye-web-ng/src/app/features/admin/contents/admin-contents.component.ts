@@ -79,6 +79,7 @@ const TYPE_LABELS: Record<ContentType, string> = {
                     } @else if (item.state === 'Unpublished') {
                       <button type="button" class="btn btn-outline btn-sm" [disabled]="busyId() === item.id" (click)="republish(item)">Yeniden yayınla</button>
                     }
+                    <button type="button" class="btn btn-danger-outline btn-sm ml-2" [disabled]="busyId() === item.id" (click)="remove(item)">Sil</button>
                   </td>
                 </tr>
               }
@@ -140,6 +141,12 @@ export class AdminContentsComponent implements OnInit {
   async republish(item: ContentItem): Promise<void> {
     this.busyId.set(item.id);
     if (await this.publication.republish(item.id, item.title)) this.setState(item.id, 'Published');
+    this.busyId.set(null);
+  }
+
+  async remove(item: ContentItem): Promise<void> {
+    this.busyId.set(item.id);
+    if (await this.publication.remove(item.id, item.title, item.state)) this.items.update((l) => l.filter((x) => x.id !== item.id));
     this.busyId.set(null);
   }
 

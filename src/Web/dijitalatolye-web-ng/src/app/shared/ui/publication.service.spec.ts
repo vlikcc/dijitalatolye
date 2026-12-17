@@ -50,6 +50,28 @@ describe('PublicationService', () => {
     http.expectNone('/api/contents/c1/unpublish');
   });
 
+  it('silme onayında durumu açıklar ve gerekçeyle siler', async () => {
+    const done = svc.remove('c3', 'Oyun', 'Published');
+    expect(confirm.current()?.text).toContain('yayından da kalkar');
+    expect(confirm.current()?.text).toContain('Yazara bildirim');
+    confirm.reason.set(' telif ');
+    confirm.close(true);
+    await tick();
+    const req = http.expectOne('/api/contents/c3');
+    expect(req.request.method).toBe('DELETE');
+    expect(req.request.body).toEqual({ reason: 'telif' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(await done).toBeTrue();
+  });
+
+  it('silme reddedilirse false döner', async () => {
+    const done = svc.remove('c3', 'Oyun', 'Rejected');
+    confirm.close(true);
+    await tick();
+    http.expectOne('/api/contents/c3').flush(null, { status: 403, statusText: 'Forbidden' });
+    expect(await done).toBeFalse();
+  });
+
   it('sunucu reddederse false döner', async () => {
     const done = svc.republish('c2', 'Oyun');
     confirm.close(true);

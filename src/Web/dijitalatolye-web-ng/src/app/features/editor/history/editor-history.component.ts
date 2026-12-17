@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { ApiService } from '@core/api/api.service';
+import { PublicationService } from '@shared/ui/publication.service';
 
 interface ReviewHistoryItem {
   id: string;
+  contentId: string;
   title: string;
   decision: 'Approved' | 'Rejected' | 'RevisionRequested';
   comment?: string;
@@ -52,11 +56,12 @@ interface ReviewHistoryItem {
                       {{ formatDate(item.decidedAtUtc) }}
                     </p>
                   </div>
-                  <div class="shrink-0">
+                  <div class="shrink-0 flex items-center gap-2">
                     <span [class]="badgeClass(item.decision)">
                       <mat-icon style="font-size:16px;width:16px;height:16px">{{ badgeIcon(item.decision) }}</mat-icon>
                       {{ badgeLabel(item.decision) }}
                     </span>
+                    <button type="button" class="btn btn-danger-outline btn-sm" [attr.aria-label]="item.title + ' içeriğini sil'" [disabled]="busy()" (click)="remove(item)">Sil</button>
                   </div>
                 </div>
               }
@@ -69,14 +74,35 @@ interface ReviewHistoryItem {
 })
 export class EditorHistoryComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly publication = inject(PublicationService);
   readonly items = signal<ReviewHistoryItem[]>([]);
   readonly loading = signal(true);
+  readonly busy = signal(false);
 
   ngOnInit(): void {
-    this.api.get<ReviewHistoryItem[]>('/review/history').subscribe({
+    this.api.get<ReviewHistoryItem[]>('/review/history').pipe(switchMap((items) => this.withoutDeleted(items ?? []))).subscribe({
       next: (data) => { this.items.set(data); this.loading.set(false); },
       error: () => this.loading.set(false),
     });
+  }
+
+  async remove(item: ReviewHistoryItem): Promise<void> {
+    this.busy.set(true);
+    const state = item.decision === 'Approved' ? 'Published' : item.decision;
+    if (await this.publication.remove(item.contentId, item.title, state)) {
+      this.items.update((all) => all.filter((x) => x.contentId !== item.contentId));
+    }
+    this.busy.set(false);
+  }
+
+  /** İçeriği silinmiş (içerik servisi 404 döner) kararları eler; başka bir hatada kayıt listede kalır. */
+  private withoutDeleted(items: ReviewHistoryItem[]): Observable<ReviewHistoryItem[]> {
+    const ids = [...new Set(items.map((i) => i.contentId))];
+    if (ids.length === 0) return of(items);
+    return forkJoin(ids.map((id) => this.api.get(`/contents/${id}`).pipe(
+      map(() => null),
+      catchError((e: HttpErrorResponse) => of(e.status === 404 ? id : null)),
+    ))).pipe(map((gone) => items.filter((i) => !gone.includes(i.contentId))));
   }
 
   badgeClass(d: ReviewHistoryItem['decision']): string {
