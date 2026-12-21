@@ -69,8 +69,9 @@ export function stageOf(gradeLevels?: number[] | null): string | null {
 }
 
 /** Kademe etiketinin renk sınıfı (prototipteki UI.tags ile aynı eşleme). */
-export function stageClass(stage: string | null): string {
-  return ({ 'Okul Öncesi': 'tg-pink', 'İlkokul': 'tg-orange', 'Ortaokul': 'tg-green', 'Lise': 'tg-purple' } as Record<string, string>)[stage ?? ''] ?? 'tg-blue';
+export function stageClass(_stage: string | null): string {
+  // Tüm kademeler aynı renk (İlkokul'un rengi); sınıf etiketi mavi, ders etiketi yeşil kalır.
+  return 'tg-orange';
 }
 
 export function gradeLabel(g: number): string {

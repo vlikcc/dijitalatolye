@@ -55,7 +55,7 @@ export interface CardItem {
         <div class="tags">
           @if (stage(); as s) { <span class="tag {{ stageCls() }}">{{ s }}</span> }
           @if (grade(); as g) { <span class="tag tg-blue">{{ g }}</span> }
-          @if (subject(); as s) { <span class="tag tg-teal">{{ s }}</span> }
+          @if (subject(); as s) { <span class="tag tg-teal" [attr.title]="s">{{ s }}</span> }
         </div>
         @if (item().description) { <p class="clamp">{{ item().description }}</p> }
       </div>
