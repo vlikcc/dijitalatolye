@@ -26,11 +26,13 @@ public static class AuthEndpoints
         var auth = routes.MapGroup("/auth").WithTags("Auth");
 
         auth.MapPost("/register", async (
-            [FromBody] RegisterUserCommand command,
+            [FromBody] RegisterUserCommand body,
             [FromServices] IMediator mediator,
             [FromServices] IAuditLogger audit,
             CancellationToken ct) =>
         {
+            // Mobil klavyeler/otomatik doldurma e-postanın sonuna boşluk ekleyebilir.
+            var command = body with { Email = NormalizeEmail(body.Email) };
             var result = await mediator.Send(command, ct);
             if (result.IsSuccess)
             {
@@ -55,12 +57,20 @@ public static class AuthEndpoints
             CancellationToken ct) =>
         {
             var ip = http.Connection.RemoteIpAddress?.ToString();
+            var email = NormalizeEmail(body.Email);
             var result = await mediator.Send(
-                new LoginCommand(body.Email, body.Password, ip, body.TwoFactorCode), ct);
+                new LoginCommand(email, body.Password, ip, body.TwoFactorCode), ct);
             await audit.LogAsync(
                 AuditActions.Login,
                 entityType: "User",
-                payload: new { body.Email, success = result.IsSuccess, ip, twoFactor = !string.IsNullOrWhiteSpace(body.TwoFactorCode) },
+                payload: new
+                {
+                    Email = email,
+                    success = result.IsSuccess,
+                    error = result.IsSuccess ? null : result.Error.Code,
+                    ip,
+                    twoFactor = !string.IsNullOrWhiteSpace(body.TwoFactorCode),
+                },
                 severity: result.IsSuccess ? "Info" : "Warning",
                 ct: ct);
             if (!result.IsSuccess)
@@ -96,11 +106,12 @@ public static class AuthEndpoints
           .WithName("ResendVerification");
 
         auth.MapPost("/forgot-password", async (
-            [FromBody] ForgotPasswordCommand command,
+            [FromBody] ForgotPasswordCommand body,
             [FromServices] IMediator mediator,
             [FromServices] IAuditLogger audit,
             CancellationToken ct) =>
         {
+            var command = body with { Email = NormalizeEmail(body.Email) };
             await mediator.Send(command, ct);
             await audit.LogAsync(
                 AuditActions.PasswordResetRequested,
@@ -244,6 +255,9 @@ public static class AuthEndpoints
 
         return routes;
     }
+
+    /// <summary>Baştaki/sondaki boşlukları atar; boş gövde alanı doğrulayıcıya boş metin olarak ulaşır.</summary>
+    private static string NormalizeEmail(string? email) => email?.Trim() ?? string.Empty;
 
     /// <param name="Key">URL anahtarı (google | microsoft).</param>
     /// <param name="Scheme">Kimlik doğrulama şeması.</param>

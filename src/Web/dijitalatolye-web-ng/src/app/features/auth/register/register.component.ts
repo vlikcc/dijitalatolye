@@ -51,7 +51,7 @@ import { extractApiError, startExternalSignIn } from '../auth-helpers';
               </div>
               <p class="reg-card-sub">Hemen kayıt olarak dijital oyun dünyasına katılın,<br>eğitim dolu maceraya başlayın!</p>
 
-              <form id="reg-form" class="reg-form" novalidate (ngSubmit)="onSubmit()">
+              <form id="reg-form" class="reg-form" novalidate (ngSubmit)="onSubmit(emailInput.value, passwordInput.value, password2Input.value)">
                 <p class="form-error" role="alert" [hidden]="!error()">{{ error() }}</p>
 
                 <label class="reg-field">
@@ -65,14 +65,14 @@ import { extractApiError, startExternalSignIn } from '../auth-helpers';
                   <span class="reg-field-ic" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4.2l-8 5-8-5V6l8 5 8-5v2.2z"/></svg>
                   </span>
-                  <input id="email" name="email" type="email" placeholder="E-posta Adresiniz" autocomplete="email" required [(ngModel)]="email" />
+                  <input #emailInput id="email" name="email" type="email" inputmode="email" placeholder="E-posta Adresiniz" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required [(ngModel)]="email" />
                 </label>
 
                 <label class="reg-field">
                   <span class="reg-field-ic" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 11c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
                   </span>
-                  <input id="password" name="password" [type]="showPw() ? 'text' : 'password'" placeholder="Şifre Oluşturun" autocomplete="new-password" required minlength="8" [(ngModel)]="password" />
+                  <input #passwordInput id="password" name="password" [type]="showPw() ? 'text' : 'password'" placeholder="Şifre Oluşturun" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" required minlength="8" [(ngModel)]="password" />
                   <button type="button" class="reg-pw-toggle" [attr.aria-label]="showPw() ? 'Şifreyi gizle' : 'Şifreyi göster'" (click)="showPw.set(!showPw())"><svg [daIcon]="showPw() ? 'eye' : 'eyeOff'"></svg></button>
                 </label>
 
@@ -80,7 +80,7 @@ import { extractApiError, startExternalSignIn } from '../auth-helpers';
                   <span class="reg-field-ic" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 11c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
                   </span>
-                  <input id="password2" name="password2" [type]="showPw2() ? 'text' : 'password'" placeholder="Şifrenizi Tekrar Girin" autocomplete="new-password" required [(ngModel)]="password2" />
+                  <input #password2Input id="password2" name="password2" [type]="showPw2() ? 'text' : 'password'" placeholder="Şifrenizi Tekrar Girin" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" required [(ngModel)]="password2" />
                   <button type="button" class="reg-pw-toggle" [attr.aria-label]="showPw2() ? 'Şifreyi gizle' : 'Şifreyi göster'" (click)="showPw2.set(!showPw2())"><svg [daIcon]="showPw2() ? 'eye' : 'eyeOff'"></svg></button>
                 </label>
 
@@ -161,17 +161,28 @@ export class RegisterComponent {
     this.doc.set(key);
   }
 
-  onSubmit(): void {
+  /**
+   * E-posta ve şifre alanlarının ekranda görünen değerleri esas alınır: parola yöneticileri ve mobil otomatik
+   * doldurma (ör. önerilen güçlü şifre) alanı 'input' olayı göndermeden doldurabilir; o durumda ngModel eski
+   * değerde kalır ve kullanıcının gördüğünden farklı bir şifre kaydedilir.
+   */
+  onSubmit(emailValue = this.email, passwordValue = this.password, password2Value = this.password2): void {
+    this.email = emailValue.trim();
+    this.password = passwordValue;
+    this.password2 = password2Value;
     const full = this.fullName.trim().replace(/\s+/g, ' ');
     const pw = this.password;
     if (!full) return this.fail('Adınız ve soyadınız alanını doldurun.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)) return this.fail('Geçerli bir e-posta adresi girin.');
-    if (pw.length < 8 || !/[a-zA-ZçğıöşüÇĞİÖŞÜ]/.test(pw) || !/\d/.test(pw)) return this.fail('Şifre en az 8 karakter olmalı; harf ve rakam içermelidir.');
+    // Sunucudaki kuralla aynı (Identity: en az 8 karakter, büyük harf, küçük harf, rakam).
+    if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/\d/.test(pw)) {
+      return this.fail('Şifre en az 8 karakter olmalı; en az bir büyük harf (A-Z), bir küçük harf (a-z) ve bir rakam içermelidir.');
+    }
     if (pw !== this.password2) return this.fail('Şifreler eşleşmiyor.');
     if (!this.terms) return this.fail('Devam etmek için Kullanım Koşullarını, Gizlilik Politikasını ve Lisans Sözleşmesini onaylayın.');
     this.loading.set(true);
     this.error.set(null);
-    this.api.post('/auth/register', { email: this.email.trim(), displayName: full, password: pw, role: this.role }).subscribe({
+    this.api.post('/auth/register', { email: this.email, displayName: full, password: pw, role: this.role }).subscribe({
       next: () => this.router.navigate(['/login'], { queryParams: { registered: '1' } }),
       error: (err) => {
         this.fail(extractApiError(err) ?? 'Kayıt başarısız. Lütfen bilgilerinizi kontrol edin.');

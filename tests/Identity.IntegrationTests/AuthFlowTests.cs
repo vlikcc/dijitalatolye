@@ -142,5 +142,112 @@ public sealed class AuthFlowTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task Login_ignores_whitespace_around_email()
+    {
+        if (!PostgresAvailable())
+            return;
+
+        await using var factory = new IdentityWebAppFactory();
+        using var client = factory.CreateClient();
+
+        var email = $"space{Guid.NewGuid():N}@meb.k12.tr";
+        const string password = "123456.Elif";
+        var register = await client.PostAsJsonAsync("/auth/register", new
+        {
+            email = $" {email} ",
+            password,
+            displayName = "Bosluk Test",
+            role = "Teacher",
+        });
+        register.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // Mobil klavye / otomatik doldurma e-postanın sonuna boşluk ekleyebilir.
+        var login = await client.PostAsJsonAsync("/auth/login", new { email = $"{email} ", password });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Login_with_wrong_credentials_returns_clear_message_without_revealing_account()
+    {
+        if (!PostgresAvailable())
+            return;
+
+        await using var factory = new IdentityWebAppFactory();
+        using var client = factory.CreateClient();
+
+        var email = $"wrong{Guid.NewGuid():N}@meb.k12.tr";
+        await client.PostAsJsonAsync("/auth/register", new
+        {
+            email,
+            password = "Test1234!Aa",
+            displayName = "Yanlis Sifre",
+            role = "Teacher",
+        });
+
+        var wrongPassword = await client.PostAsJsonAsync("/auth/login", new { email, password = "Baska1234!" });
+        var unknownEmail = await client.PostAsJsonAsync(
+            "/auth/login", new { email = $"yok{Guid.NewGuid():N}@meb.k12.tr", password = "Test1234!Aa" });
+
+        foreach (var response in new[] { wrongPassword, unknownEmail })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            var problem = await response.Content.ReadFromJsonAsync<ProblemResponse>();
+            problem!.Code.Should().Be("auth.invalid_credentials");
+            problem.Detail.Should().Be("E-posta adresi veya şifre hatalı.");
+        }
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("SuperAdmin")]
+    [InlineData("Editor")]
+    public async Task Register_rejects_privileged_roles(string role)
+    {
+        if (!PostgresAvailable())
+            return;
+
+        await using var factory = new IdentityWebAppFactory();
+        using var client = factory.CreateClient();
+
+        var email = $"role{Guid.NewGuid():N}@meb.k12.tr";
+        const string password = "Test1234!Aa";
+        var register = await client.PostAsJsonAsync("/auth/register", new
+        {
+            email,
+            password,
+            displayName = "Yetki Test",
+            role,
+        });
+        register.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var login = await client.PostAsJsonAsync("/auth/login", new { email, password });
+        login.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "hesap oluşturulmamış olmalı");
+    }
+
+    [Fact]
+    public async Task Register_with_weak_password_explains_rule_in_turkish()
+    {
+        if (!PostgresAvailable())
+            return;
+
+        await using var factory = new IdentityWebAppFactory();
+        using var client = factory.CreateClient();
+
+        var register = await client.PostAsJsonAsync("/auth/register", new
+        {
+            email = $"weak{Guid.NewGuid():N}@meb.k12.tr",
+            password = "123456.elif",
+            displayName = "Zayif Sifre",
+            role = "Teacher",
+        });
+
+        register.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await register.Content.ReadFromJsonAsync<ProblemResponse>();
+        problem!.Detail.Should().Be("Şifre en az bir büyük harf içermeli.");
+    }
+
     private sealed record SessionResponse(string AccessToken, string? RefreshToken);
+
+    private sealed record ProblemResponse(string? Detail, string? Code);
 }

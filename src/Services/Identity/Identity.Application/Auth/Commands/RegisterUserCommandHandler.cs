@@ -27,16 +27,19 @@ public sealed class RegisterUserCommandHandler : IRequestHandler<RegisterUserCom
 
     public async Task<Result<RegisterUserResult>> Handle(RegisterUserCommand command, CancellationToken ct)
     {
-        var existing = await _userManager.FindByEmailAsync(command.Email);
+        var email = command.Email.Trim();
+        var existing = await _userManager.FindByEmailAsync(email);
         if (existing is not null)
         {
-            return CommonErrors.Conflict("auth.email_in_use", "Bu e-posta zaten kayıtlı.");
+            return CommonErrors.Conflict(
+                "auth.email_in_use",
+                "Bu e-posta adresiyle kayıtlı bir hesap var. Giriş yapın; şifrenizi hatırlamıyorsanız \"Şifremi Unuttum\" bağlantısını kullanın.");
         }
 
         var user = new ApplicationUser
         {
-            UserName = command.Email,
-            Email = command.Email,
+            UserName = email,
+            Email = email,
             DisplayName = command.DisplayName,
             EmailConfirmed = false,
         };

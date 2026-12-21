@@ -50,6 +50,7 @@ public static class DependencyInjection
             })
             .AddRoles<ApplicationRole>()
             .AddSignInManager()
+            .AddErrorDescriber<TurkishIdentityErrorDescriber>()
             .AddEntityFrameworkStores<IdentityDbContext>()
             .AddDefaultTokenProviders()
             .AddTokenProvider<AuthenticatorTokenProvider<ApplicationUser>>(

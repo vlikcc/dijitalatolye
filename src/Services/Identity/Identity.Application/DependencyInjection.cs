@@ -1,4 +1,5 @@
-using System.Reflection;
+using System.Globalization;
+using DijitalAtolye.Identity.Application.Common;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,8 +12,14 @@ public static class DependencyInjection
     {
         var assembly = typeof(DependencyInjection).Assembly;
 
-        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(assembly));
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssembly(assembly);
+            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+        });
         services.AddValidatorsFromAssembly(assembly);
+        // Doğrulama mesajları kullanıcıya gösterilir; sunucu kültüründen bağımsız Türkçe olsun.
+        ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("tr");
 
         return services;
     }

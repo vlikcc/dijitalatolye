@@ -7,7 +7,7 @@ import { AuthSession } from '@core/auth/auth-session.service';
 import { AuthSessionResponse, LoginRequest } from '@core/api/contracts';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { ToastService } from '@shared/ui/toast.service';
-import { externalSignInError, extractApiError, startExternalSignIn } from '../auth-helpers';
+import { externalSignInError, loginError, startExternalSignIn } from '../auth-helpers';
 
 /** Prototipteki PublicPages.login — "Dijital Atölye’ye Hoş Geldiniz!" giriş ekranı. */
 @Component({
@@ -97,21 +97,21 @@ import { externalSignInError, extractApiError, startExternalSignIn } from '../au
               </div>
               <p class="reg-card-sub">Hesabınıza giriş yaparak oyunlara, e-kitaplara ve<br>ders içeriklerine kaldığınız yerden devam edin!</p>
 
-              <form id="login-form" class="reg-form" novalidate (ngSubmit)="onSubmit()">
+              <form id="login-form" class="reg-form" novalidate (ngSubmit)="onSubmit(emailInput.value, passwordInput.value)">
                 <p class="form-error" role="alert" [hidden]="!error()">{{ error() }}</p>
 
                 <label class="reg-field">
                   <span class="reg-field-ic" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4.2l-8 5-8-5V6l8 5 8-5v2.2z"/></svg>
                   </span>
-                  <input id="email" name="email" type="email" placeholder="E-posta Adresiniz" autocomplete="email" required [(ngModel)]="email" />
+                  <input #emailInput id="email" name="email" type="email" inputmode="email" placeholder="E-posta Adresiniz" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" required [(ngModel)]="email" />
                 </label>
 
                 <label class="reg-field">
                   <span class="reg-field-ic" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm3 11c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
                   </span>
-                  <input id="password" name="password" [type]="showPw() ? 'text' : 'password'" placeholder="Şifreniz" autocomplete="current-password" required [(ngModel)]="password" />
+                  <input #passwordInput id="password" name="password" [type]="showPw() ? 'text' : 'password'" placeholder="Şifreniz" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required [(ngModel)]="password" />
                   <button type="button" class="reg-pw-toggle" [attr.aria-label]="showPw() ? 'Şifreyi gizle' : 'Şifreyi göster'" (click)="showPw.set(!showPw())"><svg [daIcon]="showPw() ? 'eye' : 'eyeOff'"></svg></button>
                 </label>
 
@@ -175,7 +175,7 @@ export class LoginComponent {
   constructor() {
     const qp = this.route.snapshot.queryParamMap;
     if (qp.get('registered')) {
-      this.toast.show('Hesabınız oluşturuldu. E-posta adresinizi doğruladıktan sonra giriş yapabilirsiniz.', 'success');
+      this.toast.show('Hesabınız oluşturuldu. E-posta adresiniz ve şifrenizle giriş yapabilirsiniz.', 'success');
     }
     const external = qp.get('external');
     if (external === 'success') {
@@ -199,7 +199,14 @@ export class LoginComponent {
     });
   }
 
-  onSubmit(): void {
+  /**
+   * Alanların ekranda görünen değerleri esas alınır: parola yöneticileri ve mobil otomatik doldurma alanı
+   * 'input' olayı göndermeden doldurabilir; o durumda ngModel eski değerde kalır ve ekranda doğru görünen
+   * bilgi yerine eskisi gönderilir.
+   */
+  onSubmit(emailValue = this.email, passwordValue = this.password): void {
+    this.email = emailValue.trim();
+    this.password = passwordValue;
     if (!this.email || !this.password) { this.error.set('E-posta ve şifre alanlarını doldurun.'); return; }
     this.loading.set(true);
     this.error.set(null);
@@ -211,7 +218,7 @@ export class LoginComponent {
         this.navigateAfterLogin();
       },
       error: (err) => {
-        this.error.set(extractApiError(err) ?? 'Giriş başarısız. E-posta veya şifre hatalı olabilir.');
+        this.error.set(loginError(err));
         this.loading.set(false);
       },
       complete: () => this.loading.set(false),

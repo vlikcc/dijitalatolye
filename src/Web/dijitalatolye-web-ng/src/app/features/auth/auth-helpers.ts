@@ -4,6 +4,20 @@ export function extractApiError(err: unknown): string | null {
   return r?.detail ?? r?.title ?? r?.message ?? null;
 }
 
+/**
+ * Giriş hatası için kullanıcı mesajı. Sunucunun açıklaması varsa o gösterilir; ağ hatası, hız sınırı ve
+ * açıklamasız 401 için anlaşılır bir karşılık verilir.
+ */
+export function loginError(err: unknown): string {
+  const status = (err as { status?: number })?.status;
+  if (status === 0) return 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.';
+  if (status === 429) return 'Çok fazla deneme yapıldı. Lütfen bir dakika sonra tekrar deneyin.';
+  const detail = (err as { error?: { detail?: string } })?.error?.detail;
+  if (detail) return detail;
+  if (status === 401) return 'E-posta adresi veya şifre hatalı.';
+  return 'Giriş yapılamadı. Lütfen biraz sonra tekrar deneyin.';
+}
+
 export type ExternalProvider = 'google' | 'microsoft';
 
 /**
