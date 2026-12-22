@@ -11,8 +11,10 @@ RUN dotnet publish src/Services/Identity/Identity.API/Identity.API.csproj \
     -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION}-alpine AS runtime
-RUN apk add --no-cache icu-libs tzdata curl
+RUN apk add --no-cache icu-libs icu-data-full tzdata curl
+# Alpine imaji globalization-invariant modda gelir; kapatilmazsa CultureInfo("tr") acilista servisi cokertir.
 ENV ASPNETCORE_URLS=http://+:8080 \
+    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
     DOTNET_RUNNING_IN_CONTAINER=true \
     TZ=Europe/Istanbul
 WORKDIR /app
