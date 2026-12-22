@@ -20,7 +20,10 @@ public sealed class IdentityWebAppFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:Audit"] = connectionString,
             ["JwtIssuer:SigningKey"] = new string('k', 48),
             ["Jwt:SigningKey"] = new string('k', 48),
-            ["JwtIssuer:Issuer"] = "https://test.identity",
+            // Token'ı basan (JwtIssuer) ve doğrulayan (Jwt) taraf aynı issuer'ı kullanmalı; aksi halde
+            // yetki gerektiren uçlar (ör. /admin/users) 401 döner.
+            ["JwtIssuer:Authority"] = "https://test.identity",
+            ["Jwt:Authority"] = "https://test.identity",
             ["JwtIssuer:Audience"] = "dijitalatolye-api",
             ["Database:AutoMigrate"] = "true",
         };

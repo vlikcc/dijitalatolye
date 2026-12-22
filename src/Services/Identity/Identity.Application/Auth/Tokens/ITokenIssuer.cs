@@ -15,6 +15,9 @@ public interface ITokenIssuer
 
     /// <summary>Refresh token'ı iptal eder (logout). Bilinmeyen/zaten iptal edilmiş token sessizce yok sayılır.</summary>
     Task RevokeAsync(string refreshToken, CancellationToken ct);
+
+    /// <summary>Kullanıcının tüm açık oturumlarını (aktif refresh token'larını) iptal eder; iptal edilen sayıyı döner.</summary>
+    Task<int> RevokeAllForUserAsync(Guid userId, CancellationToken ct);
 }
 
 public sealed record TokenPair(
