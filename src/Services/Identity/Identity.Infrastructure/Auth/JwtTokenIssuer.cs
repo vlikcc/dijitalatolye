@@ -121,6 +121,14 @@ public sealed class JwtTokenIssuer : ITokenIssuer
         await _db.SaveChangesAsync(ct);
     }
 
+    public Task<int> RevokeAllForUserAsync(Guid userId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        return _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(t => t.RevokedAtUtc, now), ct);
+    }
+
     private string CreateAccessToken(
         ApplicationUser user,
         IEnumerable<string> roles,
