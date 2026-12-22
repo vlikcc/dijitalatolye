@@ -8,6 +8,7 @@ namespace DijitalAtolye.Identity.IntegrationTests;
 /// <summary>
 /// Google / Microsoft ile giriş uç noktaları. Veritabanı gerektirmez (başlatma ve hata yönlendirmeleri).
 /// </summary>
+[Collection(IdentityDbCollection.Name)]
 public sealed class ExternalAuthTests
 {
     private sealed class Factory(Dictionary<string, string> extra) : WebApplicationFactory<Program>
