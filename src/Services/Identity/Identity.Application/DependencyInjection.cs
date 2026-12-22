@@ -18,9 +18,26 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
         services.AddValidatorsFromAssembly(assembly);
-        // Doğrulama mesajları kullanıcıya gösterilir; sunucu kültüründen bağımsız Türkçe olsun.
-        ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("tr");
+        UseTurkishValidationMessages();
 
         return services;
+    }
+
+    /// <summary>
+    /// Doğrulama mesajları kullanıcıya gösterilir; sunucu kültüründen bağımsız Türkçe olsun.
+    /// Globalization-invariant modda (ör. ICU'suz Alpine imajı) "tr" kültürü oluşturulamaz; mesaj dili
+    /// için servisin açılışı engellenmez — açıkça yazılmış Türkçe mesajlar yine geçerlidir, yalnızca
+    /// kütüphanenin varsayılan metinleri İngilizce kalır.
+    /// </summary>
+    private static void UseTurkishValidationMessages()
+    {
+        try
+        {
+            ValidatorOptions.Global.LanguageManager.Culture = CultureInfo.GetCultureInfo("tr");
+        }
+        catch (CultureNotFoundException)
+        {
+            // Varsayılan dil kullanılır.
+        }
     }
 }
