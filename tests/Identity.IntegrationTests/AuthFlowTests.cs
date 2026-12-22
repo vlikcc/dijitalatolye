@@ -6,6 +6,7 @@ using Npgsql;
 
 namespace DijitalAtolye.Identity.IntegrationTests;
 
+[Collection(IdentityDbCollection.Name)]
 public sealed class AuthFlowTests
 {
     private static bool PostgresAvailable()

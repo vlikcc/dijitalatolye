@@ -7,6 +7,7 @@ using Npgsql;
 namespace DijitalAtolye.Identity.IntegrationTests;
 
 /// <summary>Admin'in Editör hesaplarına yeni şifre belirlemesi (POST /admin/users/{id}/password).</summary>
+[Collection(IdentityDbCollection.Name)]
 public sealed class AdminUserPasswordTests
 {
     // Testing ortamında IdentitySeeder'ın oluşturduğu admin.
