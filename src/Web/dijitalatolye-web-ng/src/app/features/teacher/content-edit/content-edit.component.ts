@@ -6,9 +6,15 @@ import { MatIconModule } from '@angular/material/icon';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
 import {
-  CatalogOutcome, CatalogSubject, ContentDetail, formatContentGradeLevels, formatContentSubjects,
+  CatalogOutcome, CatalogSubject, ContentDetail, ContentType, formatContentGradeLevels, formatContentSubjects,
   UpdateMetadataRequest,
 } from '@core/api/contracts';
+import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
+import { GAME_KINDS } from '@shared/ui/atolye';
+
+function withCurrent(list: string[], current: string): string[] {
+  return current && !list.includes(current) ? [current, ...list] : list;
+}
 
 @Component({
   selector: 'da-content-edit',
@@ -76,6 +82,37 @@ import {
               }
             </div>
           </div>
+
+          @if (type() === 'Game') {
+            <div class="space-y-1">
+              <label class="text-xs font-semibold text-muted" for="edit-game-kind">Oyun Türü</label>
+              <select id="edit-game-kind" [(ngModel)]="gameKind"
+                class="w-full px-3 py-2.5 rounded-lg border border-line/15 bg-bg outline-none">
+                <option value="">Seçiniz</option>
+                @for (k of gameKinds; track k) { <option [value]="k">{{ k }}</option> }
+              </select>
+            </div>
+          }
+          @if (type() === 'DigitalContent') {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="space-y-1">
+                <label class="text-xs font-semibold text-muted" for="edit-theme">Tema / Ünite</label>
+                <select id="edit-theme" [ngModel]="theme()" (ngModelChange)="theme.set($event); topic.set('')"
+                  class="w-full px-3 py-2.5 rounded-lg border border-line/15 bg-bg outline-none">
+                  <option value="">Seçiniz</option>
+                  @for (t of themeOptions(); track t) { <option [value]="t">{{ t }}</option> }
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label class="text-xs font-semibold text-muted" for="edit-topic">Konu (isteğe bağlı)</label>
+                <select id="edit-topic" [(ngModel)]="topic" [disabled]="!topicOptions().length"
+                  class="w-full px-3 py-2.5 rounded-lg border border-line/15 bg-bg outline-none">
+                  <option value="">Seçiniz</option>
+                  @for (t of topicOptions(); track t) { <option [value]="t">{{ t }}</option> }
+                </select>
+              </div>
+            </div>
+          }
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-1">
@@ -199,7 +236,20 @@ export class ContentEditComponent implements OnInit {
     `${formatContentSubjects(this.selectedSubjects())} · ${formatContentGradeLevels(this.selectedGradeLevels())}`,
   );
 
+  readonly type = signal<ContentType | null>(null);
+  readonly gameKinds = GAME_KINDS;
+  readonly theme = signal('');
+  private readonly themes = inject(CurriculumService).themesFor(computed(() => ({
+    subjects: this.type() === 'DigitalContent' && this.selectedGradeLevels().length ? this.selectedSubjects() : [],
+    grades: this.selectedGradeLevels(),
+  })));
+  readonly topic = signal('');
+  /** Kayıtlı tema ve konu listede olmasa da (ör. liste yüklenirken) seçili kalır. */
+  readonly themeOptions = computed(() => withCurrent(this.themes().map((t) => t.name), this.theme()));
+  readonly topicOptions = computed(() => withCurrent(topicsOf(this.themes(), this.theme()), this.topic()));
+
   title = '';
+  gameKind = '';
   description = '';
   difficulty = 'Medium';
   durationMinutes: number | null = null;
@@ -227,6 +277,10 @@ export class ContentEditComponent implements OnInit {
         this.difficulty = c.difficulty || 'Medium';
         this.durationMinutes = c.durationMinutes ?? null;
         this.tags.set([...(c.tags ?? [])]);
+        this.type.set(c.type ?? null);
+        this.gameKind = c.gameKind ?? '';
+        this.theme.set(c.theme ?? '');
+        this.topic.set(c.topic ?? '');
         this.outcomeCodes.set([...(c.outcomeCodes ?? [])]);
         this.loading.set(false);
         if (this.canBrowseOutcomes()) this.loadCatalogOutcomes();
@@ -248,6 +302,8 @@ export class ContentEditComponent implements OnInit {
   }
 
   onSubjectGradeChange(): void {
+    this.theme.set('');
+    this.topic.set('');
     this.catalogOutcomes.set([]);
     this.catalogOpen.set(false);
     if (this.canBrowseOutcomes()) this.loadCatalogOutcomes();
@@ -302,6 +358,9 @@ export class ContentEditComponent implements OnInit {
       difficulty: this.difficulty,
       durationMinutes: this.durationMinutes,
       tags: this.tags(),
+      gameKind: this.gameKind,
+      theme: this.theme(),
+      topic: this.topic(),
       outcomeCodes: this.outcomeCodes(),
     };
     this.api.put(`/contents/${this.contentId}/metadata`, body).subscribe({

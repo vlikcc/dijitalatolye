@@ -25,6 +25,44 @@ public sealed class Content
 
     public List<string> Tags { get; set; } = [];
 
+    /// <summary>Oyun türü: "Eğitimsel" | "Strateji". Yalnızca oyunlarda dolu.</summary>
+    public string? GameKind { get; set; }
+
+    /// <summary>TYMM tema/ünite adı (Catalog /catalog/themes). Yalnızca ders içeriklerinde dolu.</summary>
+    public string? Theme { get; set; }
+
+    /// <summary>Temanın TYMM konusu (isteğe bağlı). Yalnızca ders içeriklerinde dolu.</summary>
+    public string? Topic { get; set; }
+
+    public static readonly IReadOnlyList<string> GameKinds = ["Eğitimsel", "Strateji"];
+    public const int ThemeMaxLength = 300;
+    public const int TopicMaxLength = 200;
+
+    /// <summary>
+    /// Türe özgü sınıflandırmayı günceller. <c>null</c> mevcut değeri korur, boş metin temizler;
+    /// içerik türüne ait olmayan alanlar her zaman boşaltılır.
+    /// </summary>
+    public void SetClassification(string? gameKind, string? theme, string? topic)
+    {
+        if (gameKind is not null)
+            GameKind = GameKinds.FirstOrDefault(k => k == gameKind.Trim());
+        if (theme is not null)
+            Theme = Clean(theme, ThemeMaxLength);
+        if (topic is not null)
+            Topic = Clean(topic, TopicMaxLength);
+
+        if (Type != ContentType.Game)
+            GameKind = null;
+        if (Type != ContentType.DigitalContent)
+            (Theme, Topic) = (null, null);
+
+        static string? Clean(string value, int max)
+        {
+            var v = value.Trim();
+            return v.Length == 0 ? null : v.Length > max ? v[..max] : v;
+        }
+    }
+
     public ContentState State { get; set; } = ContentState.Draft;
 
     /// <summary>Otomatik red (Guard taraması veya AI moderasyonu) gerekçesi; panelde gösterilir. AutoRejected dışındaki durumlarda null.</summary>

@@ -15,6 +15,9 @@ export interface SearchDoc {
   gradeLevels?: number[];
   outcomeCodes?: string[];
   tags?: string[];
+  gameKind?: string | null;
+  theme?: string | null;
+  topic?: string | null;
   authorName?: string | null;
   publishedAt?: string;
   views?: number;

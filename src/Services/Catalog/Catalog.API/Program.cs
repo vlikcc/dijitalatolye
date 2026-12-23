@@ -2,6 +2,7 @@ using System.Text.Json;
 using DijitalAtolye.BuildingBlocks.Authentication;
 using DijitalAtolye.BuildingBlocks.Common;
 using DijitalAtolye.BuildingBlocks.WebHostExtensions;
+using DijitalAtolye.Catalog.API.Domain;
 using DijitalAtolye.Catalog.API.Endpoints;
 using DijitalAtolye.Catalog.API.Import;
 using DijitalAtolye.Catalog.API.Persistence;
@@ -29,6 +30,9 @@ builder.Services.AddDijitalAtolyeJwtAuth(builder.Configuration);
 builder.Services.AddHealthChecks()
     .AddNpgSql(builder.Configuration.GetConnectionString("Postgres")!, tags: ["ready"])
     .AddRedis(builder.Configuration.GetConnectionString("Redis")!, tags: ["ready"]);
+
+builder.Services.AddSingleton(_ => Curriculum.Load(
+    Path.Combine(builder.Environment.ContentRootPath, "Seed", "tymm-curriculum.json")));
 
 var app = builder.Build();
 

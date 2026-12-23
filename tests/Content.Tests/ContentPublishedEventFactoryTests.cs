@@ -13,6 +13,7 @@ public sealed class ContentPublishedEventFactoryTests
             Title = "Güneş Sistemi",
             Slug = "gunes-sistemi-abc123",
             Type = ContentType.Game,
+            GameKind = "Strateji",
             CurrentVersionId = Guid.NewGuid(),
             PublishedAtUtc = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc),
         };
@@ -38,6 +39,7 @@ public sealed class ContentPublishedEventFactoryTests
         e.Type.Should().Be("Game");
         e.PublishedAt.Should().Be(c.PublishedAtUtc!.Value);
         e.HasCover.Should().BeTrue();
+        e.GameKind.Should().Be("Strateji");
         e.IsReplay.Should().BeFalse();
     }
 

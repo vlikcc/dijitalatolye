@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '@core/api/api.service';
-import { ContentState, ContentType } from '@core/api/contracts';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { CatalogSubject, ContentState, ContentType } from '@core/api/contracts';
 import { AccountSideComponent } from '@layouts/shell/account-side.component';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { TypeIconComponent } from '@shared/ui/type-icon.component';
@@ -9,7 +10,8 @@ import { SelectFieldComponent, SelectOption } from '@shared/ui/form-bits.compone
 import { ConfirmService } from '@shared/ui/confirm.service';
 import { ToastService } from '@shared/ui/toast.service';
 import { deleteConfirmText, statusBadge } from '@shared/ui/status';
-import { STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, stageClass, stageOf } from '@shared/ui/atolye';
+import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
+import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, stageClass, stageOf } from '@shared/ui/atolye';
 import { DraftCoverService } from '@shared/ui/draft-cover.service';
 
 interface ContentItem {
@@ -22,12 +24,17 @@ interface ContentItem {
   updatedAt: string;
   subjects?: string[];
   gradeLevels?: number[];
+  gameKind?: string | null;
+  theme?: string | null;
+  topic?: string | null;
   hasCover?: boolean;
 }
 
 /** Sekme sırası prototipteki TYPE_ORDER: oyun, e-kitap, ders içeriği. */
 const TABS: ContentType[] = ['Game', 'EBook', 'DigitalContent'];
 const KEY_TO_TYPE: Record<TypeKey, ContentType> = { game: 'Game', ebook: 'EBook', lesson: 'DigitalContent' };
+
+function toOptions(values: string[]): SelectOption[] { return values.map((v) => ({ value: v, label: v })); }
 
 /** Prototipteki AccountPages.myContents — İçeriklerim. */
 @Component({
@@ -55,13 +62,18 @@ const KEY_TO_TYPE: Record<TypeKey, ContentType> = { game: 'Game', ebook: 'EBook'
             <label class="search-box"><svg daIcon="search"></svg><input type="search" placeholder="İçeriklerimde ara..." aria-label="İçeriklerimde ara" (input)="q.set($any($event.target).value.trim())" /></label>
             <label class="sort"><span class="sr-only">Sıralama</span><select (change)="sort.set($any($event.target).value)"><option value="new">En Yeni</option><option value="old">En Eski</option></select></label>
           </div>
-          <div class="filters card filters-{{ meta().key }}" [style.--cols]="meta().key === 'lesson' ? 3 : null">
-            <da-select-field fieldId="mf-kademe" label="Kademe" ic="cap" [options]="stageOptions" [value]="kademe()" (changed)="kademe.set($event); sinif.set(''); ders.set('')" />
-            @if (meta().key === 'lesson') {
-              <da-select-field fieldId="mf-sinif" label="Sınıf" ic="users" [options]="gradeOptions()" [value]="sinif()" [disabled]="!kademe()" (changed)="sinif.set($event)" />
+          <div class="filters card filters-{{ meta().key }}" [class.filters-preschool]="preschool()">
+            <da-select-field fieldId="mf-kademe" label="Kademe" ic="cap" [options]="stageOptions" [value]="kademe()" (changed)="setFilter('kademe', $event)" />
+            @if (meta().key === 'game') {
+              <da-select-field fieldId="mf-tur" label="Oyun Türü" ic="game" [options]="kindOptions" [value]="tur()" (changed)="tur.set($event)" />
             }
-            @if (meta().key !== 'ebook') {
-              <da-select-field fieldId="mf-ders" label="Ders" ic="book" [options]="subjectOptions()" [value]="ders()" (changed)="ders.set($event)" />
+            @if (preschool()) {
+              <da-select-field fieldId="mf-ders" label="Öğrenme Alanı" ic="book" [options]="subjectOptions()" [value]="ders()" (changed)="setFilter('ders', $event)" />
+            } @else if (meta().key === 'lesson') {
+              <da-select-field fieldId="mf-sinif" label="Sınıf" ic="users" [options]="gradeOptions()" [value]="sinif()" [disabled]="!kademe()" (changed)="setFilter('sinif', $event)" />
+              <da-select-field fieldId="mf-ders" label="Ders" ic="book" [options]="subjectOptions()" [value]="ders()" [disabled]="!kademe()" (changed)="setFilter('ders', $event)" />
+              <da-select-field fieldId="mf-tema" label="Tema / Ünite" ic="layers" [options]="themeOptions()" [value]="tema()" [disabled]="!ders()" (changed)="setFilter('tema', $event)" />
+              <da-select-field fieldId="mf-konu" label="Konu" ic="list" [options]="topicOptions()" [value]="konu()" [disabled]="!topicOptions().length" (changed)="konu.set($event)" />
             }
           </div>
         </div>
@@ -119,6 +131,7 @@ export class MyContentsComponent implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   private readonly draftCovers = inject(DraftCoverService);
+  private readonly curriculum = inject(CurriculumService);
 
   readonly tabs = TABS;
   readonly typeMeta = TYPE_META;
@@ -130,6 +143,8 @@ export class MyContentsComponent implements OnInit {
   readonly stageCls = stageClass;
   readonly stageOptions: SelectOption[] = STAGES.map((s) => ({ value: s, label: s }));
 
+  readonly kindOptions = toOptions(GAME_KINDS);
+
   readonly items = signal<ContentItem[]>([]);
   readonly loading = signal(true);
   readonly error = signal(false);
@@ -140,13 +155,30 @@ export class MyContentsComponent implements OnInit {
   readonly kademe = signal('');
   readonly sinif = signal('');
   readonly ders = signal('');
+  readonly tema = signal('');
+  readonly konu = signal('');
+  readonly tur = signal('');
 
   readonly meta = computed(() => TYPE_META[this.tab()]);
   readonly gradeOptions = computed<SelectOption[]>(() => (STAGE_GRADES[this.kademe()] ?? []).map((g) => ({ value: String(g), label: gradeLabel(g) })));
+  readonly preschool = computed(() => this.meta().key === 'lesson' && this.kademe() === 'Okul Öncesi');
+  private readonly catalogSubjects = toSignal(this.curriculum.subjects$, { initialValue: [] as CatalogSubject[] });
+  private readonly filterGrades = computed(() => (this.sinif() ? [Number(this.sinif())] : STAGE_GRADES[this.kademe()] ?? []));
+
+  /** Seçili sınıf/kademede okutulan dersler + öğretmenin kendi içeriklerindeki dersler. */
   readonly subjectOptions = computed<SelectOption[]>(() => {
-    const set = new Set(this.items().filter((c) => c.type === this.tab()).flatMap((c) => c.subjects ?? []));
-    return [...set].sort((a, b) => a.localeCompare(b, 'tr')).map((s) => ({ value: s, label: s }));
+    const own = this.items()
+      .filter((c) => c.type === this.tab() && (!this.kademe() || stageOf(c.gradeLevels) === this.kademe()))
+      .filter((c) => !this.sinif() || (c.gradeLevels ?? []).includes(Number(this.sinif())))
+      .flatMap((c) => c.subjects ?? []);
+    const grades = this.filterGrades();
+    const taught = this.catalogSubjects().filter((s) => (s.grades ?? []).some((g) => grades.includes(g))).map((s) => s.name);
+    return toOptions([...new Set([...taught, ...own])].sort((a, b) => a.localeCompare(b, 'tr')));
   });
+  private readonly themes = this.curriculum.themesFor(
+    computed(() => ({ subjects: this.ders() && !this.preschool() ? [this.ders()] : [], grades: this.filterGrades() })));
+  readonly themeOptions = computed(() => toOptions(this.themes().map((t) => t.name)));
+  readonly topicOptions = computed(() => toOptions(topicsOf(this.themes(), this.tema())));
 
   readonly list = computed(() => {
     const q = this.q().toLocaleLowerCase('tr');
@@ -156,6 +188,9 @@ export class MyContentsComponent implements OnInit {
       .filter((c) => !k || stageOf(c.gradeLevels) === k)
       .filter((c) => !g || (c.gradeLevels ?? []).includes(Number(g)))
       .filter((c) => !d || (c.subjects ?? []).includes(d))
+      .filter((c) => !this.tema() || c.theme === this.tema())
+      .filter((c) => !this.konu() || c.topic === this.konu())
+      .filter((c) => !this.tur() || c.gameKind === this.tur())
       .filter((c) => !q || [c.title, ...(c.subjects ?? [])].join(' ').toLocaleLowerCase('tr').includes(q))
       .sort((a, b) => this.sort() === 'old' ? a.updatedAt.localeCompare(b.updatedAt) : b.updatedAt.localeCompare(a.updatedAt));
   });
@@ -175,8 +210,16 @@ export class MyContentsComponent implements OnInit {
 
   setTab(t: ContentType): void {
     this.tab.set(t);
-    this.kademe.set(''); this.sinif.set(''); this.ders.set('');
+    this.setFilter('kademe', '');
+    this.tur.set('');
     this.router.navigate([], { relativeTo: this.route, queryParams: { tab: TYPE_META[t].key }, replaceUrl: true });
+  }
+
+  /** Üst seçim değişince ona bağlı alt seçimler temizlenir. */
+  setFilter(key: 'kademe' | 'sinif' | 'ders' | 'tema', value: string): void {
+    const chain = ['kademe', 'sinif', 'ders', 'tema', 'konu'] as const;
+    this[key].set(value);
+    for (const k of chain.slice(chain.indexOf(key) + 1)) this[k].set('');
   }
 
   stage(c: ContentItem): string | null { return stageOf(c.gradeLevels); }

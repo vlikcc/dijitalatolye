@@ -1,15 +1,17 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
-import { ContentType } from '@core/api/contracts';
+import { CatalogSubject, ContentType } from '@core/api/contracts';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { IconName } from '@shared/ui/icon-paths';
 import { CatalogSideComponent } from '@shared/ui/catalog-side.component';
 import { ContentCardComponent } from '@shared/ui/content-card.component';
 import { PagerComponent, SelectFieldComponent, SelectOption } from '@shared/ui/form-bits.component';
 import { Facet, SearchDoc, searchAll, sortDocs, toCard } from '@shared/ui/search';
-import { STAGES, STAGE_GRADES, TYPE_META, gradeLabel, stageOf } from '@shared/ui/atolye';
+import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
+import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, gradeLabel, stageOf } from '@shared/ui/atolye';
 
 const PER_PAGE = 10;
 const PRESCHOOL = 'Okul Öncesi';
@@ -22,16 +24,16 @@ const BANNER_SUB: Record<ContentType, string> = {
 };
 
 /** URL'de tutulan filtre durumu (prototiple aynı Türkçe anahtarlar). */
-type Key = 'kademe' | 'sinif' | 'ders' | 'kazanim' | 'etiket';
+type Key = 'kademe' | 'tur' | 'sinif' | 'ders' | 'tema' | 'konu';
 type State = Record<Key | 'q' | 'sort', string>;
-const KEYS: Array<Key | 'q' | 'sort'> = ['kademe', 'sinif', 'ders', 'kazanim', 'etiket', 'q', 'sort'];
+const KEYS: Array<Key | 'q' | 'sort'> = ['kademe', 'tur', 'sinif', 'ders', 'tema', 'konu', 'q', 'sort'];
 
 interface FilterDef { k: Key; label: string; ic: IconName; dep?: Key; }
 
 /**
  * Prototipteki CatalogPages.catalog(type) — tür kataloğu.
- * Filtreler backend'deki alanlara eşlenir: Sınıf → gradeLevel, Ders → subject, Kazanım → outcome, Etiket → tag;
- * Kademe sınıf seviyesinden türetilir (istemci tarafı).
+ * Sınıf → gradeLevel ve Ders → subject sunucuda süzülür; Kademe (sınıf seviyesinden), Oyun Türü,
+ * Tema/Ünite ve Konu istemci tarafında uygulanır.
  */
 @Component({
   selector: 'da-catalog',
@@ -92,7 +94,7 @@ export class CatalogComponent implements OnInit {
   readonly labelLower = this.meta.label.toLocaleLowerCase('tr');
   readonly per = PER_PAGE;
 
-  readonly state = signal<State>({ kademe: '', sinif: '', ders: '', kazanim: '', etiket: '', q: '', sort: '' });
+  readonly state = signal<State>({ kademe: '', tur: '', sinif: '', ders: '', tema: '', konu: '', q: '', sort: '' });
   readonly page = signal(1);
   readonly docs = signal<SearchDoc[]>([]);
   readonly facets = signal<Record<string, Facet>>({});
@@ -104,23 +106,36 @@ export class CatalogComponent implements OnInit {
   readonly defs = computed<FilterDef[]>(() => {
     const kademe: FilterDef = { k: 'kademe', label: 'Kademe', ic: 'cap' };
     if (this.type === 'EBook') return [kademe];
-    if (this.type === 'Game') return [kademe, { k: 'ders', label: 'Ders', ic: 'book' }];
+    if (this.type === 'Game') return [kademe, { k: 'tur', label: 'Oyun Türü', ic: 'game' }];
     if (this.preschool()) return [kademe, { k: 'ders', label: 'Öğrenme Alanı', ic: 'book' }];
     return [
       kademe,
       { k: 'sinif', label: 'Sınıf', ic: 'users', dep: 'kademe' },
       { k: 'ders', label: 'Ders', ic: 'book', dep: 'kademe' },
-      { k: 'kazanim', label: 'Kazanım', ic: 'layers', dep: 'ders' },
-      { k: 'etiket', label: 'Etiket', ic: 'list' },
+      { k: 'tema', label: 'Tema / Ünite', ic: 'layers', dep: 'ders' },
+      { k: 'konu', label: 'Konu', ic: 'list', dep: 'tema' },
     ];
   });
 
-  /** Filtrelenmiş + sıralanmış liste (kademe istemci tarafında uygulanır). */
+  /** Filtrelenmiş + sıralanmış liste (sunucuda süzülmeyen ölçütler burada uygulanır). */
   readonly list = computed(() => {
     const st = this.state();
-    const docs = st.kademe ? this.docs().filter((d) => stageOf(d.gradeLevels) === st.kademe) : this.docs();
+    // Yalnızca ekranda görünen filtreler uygulanır (adreste kalmış başka türün ölçütü gizlice süzmesin).
+    const on = new Set(this.defs().map((d) => d.k));
+    const docs = this.docs()
+      .filter((d) => !st.kademe || stageOf(d.gradeLevels) === st.kademe)
+      .filter((d) => !on.has('tur') || !st.tur || d.gameKind === st.tur)
+      .filter((d) => !on.has('tema') || !st.tema || d.theme === st.tema)
+      .filter((d) => !on.has('konu') || !st.konu || d.topic === st.konu);
     return sortDocs(docs, st.sort);
   });
+  private readonly curriculum = inject(CurriculumService);
+  private readonly catalogSubjects = toSignal(this.curriculum.subjects$, { initialValue: [] as CatalogSubject[] });
+  private readonly themes = this.curriculum.themesFor(computed(() => {
+    const st = this.state();
+    const on = this.type === 'DigitalContent' && !this.preschool() && !!st.ders;
+    return { subjects: on ? [st.ders] : [], grades: st.sinif ? [Number(st.sinif)] : STAGE_GRADES[st.kademe] ?? [] };
+  }));
   readonly pageItems = computed(() => {
     const p = Math.min(this.page(), Math.max(1, Math.ceil(this.list().length / PER_PAGE)));
     return this.list().slice((p - 1) * PER_PAGE, p * PER_PAGE).map(toCard);
@@ -140,28 +155,35 @@ export class CatalogComponent implements OnInit {
     this.destroyRef.onDestroy(() => { this.sub?.unsubscribe(); clearTimeout(this.qTimer); });
   }
 
+  /** Seçili sınıf/kademede okutulan dersler (TYMM) + yayındaki içeriklerin dersleri. */
+  private readonly subjectOptions = computed<SelectOption[]>(() => {
+    const st = this.state();
+    const grades = st.sinif ? [Number(st.sinif)] : STAGE_GRADES[st.kademe] ?? [];
+    const taught = this.preschool() ? [] : this.catalogSubjects().filter((s) => (s.grades ?? []).some((g) => grades.includes(g))).map((s) => s.name);
+    const published = (this.facets()['subject'] ?? []).map((f) => String(f.value));
+    return [...new Set([...taught, ...published, ...(st.ders ? [st.ders] : [])])]
+      .sort((a, b) => a.localeCompare(b, 'tr')).map((v) => ({ value: v, label: v }));
+  });
+
   optionsFor(k: Key): SelectOption[] {
     const st = this.state();
-    const fromFacet = (key: string, current: string): SelectOption[] => {
-      const vals = (this.facets()[key] ?? []).map((f) => String(f.value));
-      if (current && !vals.includes(current)) vals.unshift(current);
-      return vals.sort((a, b) => a.localeCompare(b, 'tr')).map((v) => ({ value: v, label: v }));
-    };
     switch (k) {
       case 'kademe': return STAGES.map((s) => ({ value: s, label: s }));
+      case 'tur': return GAME_KINDS.map((k) => ({ value: k, label: k }));
       case 'sinif': return (STAGE_GRADES[st.kademe] ?? []).map((g) => ({ value: String(g), label: gradeLabel(g) }));
-      case 'ders': return fromFacet('subject', st.ders);
-      case 'kazanim': return fromFacet('outcome', st.kazanim);
-      case 'etiket': return fromFacet('tags', st.etiket);
+      case 'ders': return this.subjectOptions();
+      case 'tema': return this.themes().map((t) => ({ value: t.name, label: t.name }));
+      case 'konu': return topicsOf(this.themes(), st.tema).map((v) => ({ value: v, label: v }));
     }
   }
 
   onFilter(k: Key, value: string): void {
     const patch: Partial<State> = { [k]: value };
     // Üst seçim değişince bağlı seçimler temizlenir (prototipteki CHILDREN).
-    if (k === 'kademe') Object.assign(patch, { sinif: '', ders: '', kazanim: '' });
-    if (k === 'sinif') Object.assign(patch, { ders: '', kazanim: '' });
-    if (k === 'ders') Object.assign(patch, { kazanim: '' });
+    if (k === 'kademe') Object.assign(patch, { sinif: '', ders: '', tema: '', konu: '' });
+    if (k === 'sinif') Object.assign(patch, { ders: '', tema: '', konu: '' });
+    if (k === 'ders') Object.assign(patch, { tema: '', konu: '' });
+    if (k === 'tema') Object.assign(patch, { konu: '' });
     this.set(patch);
   }
 
@@ -193,10 +215,9 @@ export class CatalogComponent implements OnInit {
     const params = {
       type: this.type,
       q: st.q || undefined,
-      gradeLevel: st.sinif || undefined,
-      subject: st.ders || undefined,
-      outcome: st.kazanim || undefined,
-      tag: st.etiket || undefined,
+      // Oyun ve e-kitapta sınıf/ders filtresi yok; eski bağlantılardaki değerler görünmeden süzmesin.
+      gradeLevel: (this.type === 'DigitalContent' && st.sinif) || undefined,
+      subject: (this.type === 'DigitalContent' && st.ders) || undefined,
     };
     const key = JSON.stringify(params);
     if (key === this.fetchKey) return;

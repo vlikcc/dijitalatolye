@@ -8,6 +8,7 @@
   <ItemGroup>
     <Content Update="Seed\meb-outcomes.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="Seed\meb-subjects.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Seed\tymm-curriculum.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

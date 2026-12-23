@@ -118,6 +118,10 @@ public static class CatalogEndpoints
             return Results.Ok(outcomes);
         });
 
+        // Ders (ad veya kod) + isteğe bağlı sınıf için TYMM tema/üniteleri ve konuları.
+        catalog.MapGet("/themes", ([FromQuery] string? subject, [FromQuery] int? grade, Curriculum curriculum) =>
+            Results.Ok(string.IsNullOrWhiteSpace(subject) ? [] : curriculum.ThemesOf(subject, grade)));
+
         // Verilen kazanım kodları için kod+açıklama çözümlemesi (yükleme sihirbazında seçili kazanımları
         // açıklamayla göstermek, AI ön-dolumu/manuel girişler dahil).
         catalog.MapGet("/outcomes/by-codes", async (

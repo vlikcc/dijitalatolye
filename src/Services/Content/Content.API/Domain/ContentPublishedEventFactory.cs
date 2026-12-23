@@ -21,6 +21,9 @@ public static class ContentPublishedEventFactory
         Subjects = content.Subjects.AsReadOnly(),
         PublishedAt = content.PublishedAtUtc ?? content.UpdatedAtUtc,
         HasCover = content.HasCover,
+        GameKind = content.GameKind,
+        Theme = content.Theme,
+        Topic = content.Topic,
         IsReplay = isReplay,
     };
 }

@@ -13,7 +13,8 @@ import {
 import { AccountSideComponent } from '@layouts/shell/account-side.component';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { ToastService } from '@shared/ui/toast.service';
-import { TYPE_META } from '@shared/ui/atolye';
+import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
+import { GAME_KINDS, TYPE_META } from '@shared/ui/atolye';
 
 type AiField = 'title' | 'description' | 'subjects' | 'gradeLevels' | 'durationMinutes' | 'difficulty' | 'tags' | 'outcomeCodes';
 
@@ -152,6 +153,16 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
               @if (submitError()) { <p class="form-error" role="alert">{{ submitError() }}</p> }
 
               <section class="card pad step"><h2><span class="num">1</span>Sınıflandırma Bilgileri</h2><p class="muted">İçeriğinizi en iyi tanımlayan bilgileri seçin.</p>
+                @if (selectedType() === 'Game') {
+                  <div class="fld" id="up-game-kind"><span>Oyun Türü <b class="req">*</b></span>
+                    <div class="tags">
+                      @for (k of gameKinds; track k) {
+                        <button type="button" class="tag" [class.tg-purple]="gameKind() === k" [class.tg-gray]="gameKind() !== k"
+                          [attr.aria-pressed]="gameKind() === k" (click)="gameKind.set(k)">{{ k }}</button>
+                      }
+                    </div>
+                  </div>
+                }
                 <div class="fld"><span>Dersler <b class="req">*</b> @if (badgeLabel('subjects'); as b) { <span [class]="badgeClass('subjects')">{{ b }}</span> }</span>
                   @if (selectedGradeLevels().length === 0 && catalogSubjects().length > 12) {
                     <p class="hint">Sınıf seviyesi seçtiğinizde yalnızca o sınıflarda okutulan dersler listelenir.</p>
@@ -171,6 +182,20 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
                     }
                   </div>
                 </div>
+                @if (selectedType() === 'DigitalContent') {
+                  <div class="two">
+                    <label class="fld"><span>Tema / Ünite <b class="req">*</b></span>
+                      <select id="up-theme" [disabled]="!themes().length" (change)="theme.set($any($event.target).value); topic.set('')">
+                        <option value="">{{ themes().length ? 'Seçiniz' : 'Önce ders ve sınıf seçin' }}</option>
+                        @for (t of themes(); track t.name) { <option [value]="t.name" [selected]="t.name === currentTheme()">{{ t.name }}</option> }
+                      </select></label>
+                    <label class="fld"><span>Konu (isteğe bağlı)</span>
+                      <select id="up-topic" [disabled]="!topics().length" (change)="topic.set($any($event.target).value)">
+                        <option value="">{{ topics().length ? 'Seçiniz' : currentTheme() ? 'Bu tema için konu listesi yok' : 'Önce tema / ünite seçin' }}</option>
+                        @for (t of topics(); track t) { <option [value]="t" [selected]="t === topic()">{{ t }}</option> }
+                      </select></label>
+                  </div>
+                }
                 <div class="fld"><span>Kazanımlar (MEB) @if (selectedType() === 'DigitalContent') { <b class="req">*</b> } @if (badgeLabel('outcomeCodes'); as b) { <span [class]="badgeClass('outcomeCodes')">{{ b }}</span> }</span>
                   @if (outcomeCodes().length === 0) {
                     <p class="hint">Henüz kazanım seçilmedi. Aşağıdaki listeden ekleyebilirsiniz.</p>
@@ -327,6 +352,18 @@ export class UploadComponent {
   });
 
   readonly tags = signal<string[]>([]);
+  readonly gameKinds = GAME_KINDS;
+  readonly gameKind = signal('');
+  readonly theme = signal('');
+  readonly topic = signal('');
+  /** Seçili ders ve sınıfların TYMM tema/üniteleri. */
+  readonly themes = inject(CurriculumService).themesFor(computed(() => {
+    const ready = this.phase() === 'form' && this.selectedType() === 'DigitalContent' && this.selectedGradeLevels().length > 0;
+    return { subjects: ready ? this.selectedSubjects() : [], grades: this.selectedGradeLevels() };
+  }));
+  /** Ders/sınıf değişince listede kalmayan tema seçimi geçersiz olur. */
+  readonly currentTheme = computed(() => (this.themes().some((t) => t.name === this.theme()) ? this.theme() : ''));
+  readonly topics = computed(() => topicsOf(this.themes(), this.currentTheme()));
   readonly outcomeCodes = signal<string[]>([]);
   readonly outcomeDescriptions = signal<Record<string, string>>({});
   readonly aiOutcomeCodes = signal<Set<string>>(new Set());
@@ -715,12 +752,20 @@ export class UploadComponent {
   // ---- Submit ----
   onSubmit(): void {
     if (this.form.invalid || !this.extraction() || !this.draftContentId()) return;
+    if (this.selectedType() === 'Game' && !this.gameKind()) {
+      this.submitError.set('Oyun türünü seçmelisiniz (Eğitimsel veya Strateji).');
+      return;
+    }
     if (this.selectedSubjects().length === 0) {
       this.submitError.set('En az bir ders seçmelisiniz.');
       return;
     }
     if (this.selectedType() === 'DigitalContent' && this.outcomeCodes().length === 0) {
       this.submitError.set('Dijital içerik için en az bir kazanım seçilmelidir.');
+      return;
+    }
+    if (this.selectedType() === 'DigitalContent' && this.themes().length > 0 && !this.currentTheme()) {
+      this.submitError.set('Tema / ünite seçmelisiniz.');
       return;
     }
     const ext = this.extraction()!;
@@ -738,6 +783,9 @@ export class UploadComponent {
       gradeLevels: this.selectedGradeLevels(),
       outcomeCodes: this.outcomeCodes(),
       tags: this.tags(),
+      gameKind: this.gameKind(),
+      theme: this.currentTheme(),
+      topic: this.topics().includes(this.topic()) ? this.topic() : '',
       durationMinutes: v.durationMinutes ?? null,
       difficulty: v.difficulty ?? null,
       aiSuggestion: {
@@ -782,6 +830,9 @@ export class UploadComponent {
     this.selectedSubjects.set([]);
     this.selectedGradeLevels.set([]);
     this.tags.set([]);
+    this.gameKind.set('');
+    this.theme.set('');
+    this.topic.set('');
     this.outcomeCodes.set([]);
     this.outcomeDescriptions.set({});
     this.aiOutcomeCodes.set(new Set());

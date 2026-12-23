@@ -250,9 +250,19 @@ describe('UploadComponent (Guard-önce upload)', () => {
     const navSpy = spyOn(router, 'navigate').and.resolveTo(true);
 
     component.onSubmit();
+    http.expectNone('/api/contents/content-123/metadata');
+    expect(component.submitError()).toContain('Oyun türünü');
+
+    fixture.detectChanges();
+    const kinds = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('#up-game-kind button'));
+    expect(kinds.map((b) => b.textContent!.trim())).toEqual(['Eğitimsel', 'Strateji']);
+    kinds[1].click();
+    component.onSubmit();
 
     const meta = http.expectOne('/api/contents/content-123/metadata');
     expect(meta.request.method).toBe('PUT');
+    expect(meta.request.body.gameKind).toBe('Strateji');
+    expect(meta.request.body.tags).toEqual(['matematik', 'doğal sayılar']);
     meta.flush(null);
     tick();
 
@@ -262,6 +272,33 @@ describe('UploadComponent (Guard-önce upload)', () => {
 
     expect(navSpy).toHaveBeenCalledWith(['/teacher/contents'], { queryParams: { tab: 'game' } });
     expect(component.submitting()).toBeFalse();
+  }));
+
+  it('ders içeriğinde tema/ünite müfredattan gelir ve zorunludur', fakeAsync(() => {
+    component.selectedType.set('DigitalContent');
+    (component as any).handleFile(new File(['z'], 'b.zip'));
+    flushChunkedUpload();
+    tick();
+    http.expectOne('/api/contents/content-123/processing-status').flush(guardClean);
+    tick();
+    http.expectOne('/api/contents/content-123/metadata-extract').flush(sampleMetadata);
+    fixture.detectChanges();
+    tick();
+    const units = http.expectOne((r) => r.url === '/api/catalog/themes');
+    expect(units.request.params.get('subject')).toBe('Matematik');
+    expect(units.request.params.get('grade')).toBe('5');
+    units.flush([{ name: 'GEOMETRİK ŞEKİLLER', topics: ['Açılar'] }, { name: 'VERİDEN OLASILIĞA', topics: [] }]);
+    fixture.detectChanges();
+
+    component.onSubmit();
+    expect(component.submitError()).toContain('Tema');
+
+    component.theme.set('GEOMETRİK ŞEKİLLER');
+    component.topic.set('Açılar');
+    component.onSubmit();
+    const meta = http.expectOne('/api/contents/content-123/metadata');
+    expect(meta.request.body).toEqual(jasmine.objectContaining({ gameKind: '', theme: 'GEOMETRİK ŞEKİLLER', topic: 'Açılar' }));
+    meta.flush(null, { status: 500, statusText: 'x' });
   }));
 
   it('Guard reddi idle fazına döner', fakeAsync(() => {

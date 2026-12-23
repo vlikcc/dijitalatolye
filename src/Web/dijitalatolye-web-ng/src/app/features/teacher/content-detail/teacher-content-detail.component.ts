@@ -77,6 +77,9 @@ interface OutcomeStat {
 
         <section class="mt-6 rounded-2xl bg-surface border border-line/10 p-6 text-sm text-muted space-y-3">
           <div class="flex justify-between gap-4 py-1 border-b border-line/10"><span class="text-dim">Durum</span><span class="font-medium">{{ statusLabel(content()!.state) }}</span></div>
+          @if (content()!.gameKind) { <div class="flex justify-between gap-4 py-1 border-b border-line/10"><span class="text-dim">Oyun Türü</span><span class="font-medium">{{ content()!.gameKind }}</span></div> }
+          @if (content()!.theme) { <div class="flex justify-between gap-4 py-1 border-b border-line/10"><span class="text-dim">Tema / Ünite</span><span class="font-medium">{{ content()!.theme }}</span></div> }
+          @if (content()!.topic) { <div class="flex justify-between gap-4 py-1 border-b border-line/10"><span class="text-dim">Konu</span><span class="font-medium">{{ content()!.topic }}</span></div> }
           <div class="flex justify-between gap-4 py-1 border-b border-line/10"><span class="text-dim">Oluşturulma</span><span class="font-medium">{{ formatDate(content()!.createdAtUtc) }}</span></div>
           <div class="flex justify-between gap-4 py-1"><span class="text-dim">Son güncelleme</span><span class="font-medium">{{ formatDate(content()!.updatedAtUtc) }}</span></div>
         </section>

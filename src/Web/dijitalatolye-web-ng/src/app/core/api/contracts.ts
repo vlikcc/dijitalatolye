@@ -45,6 +45,11 @@ export interface ContentDetail extends ContentSummary {
   durationMinutes?: number | null;
   outcomeCodes: string[];
   tags: string[];
+  /** Oyun türü (yalnızca oyun). */
+  gameKind?: string | null;
+  /** MEB tema/ünite adı ve konu (yalnızca ders içeriği). */
+  theme?: string | null;
+  topic?: string | null;
   currentVersionId?: string | null;
   coverImageBucket?: string | null;
   coverImageKey?: string | null;
@@ -98,6 +103,10 @@ export interface UpdateMetadataRequest {
   gradeLevels?: number[];
   outcomeCodes?: string[];
   tags?: string[];
+  /** null/yok: değişmez, boş metin: temizler. */
+  gameKind?: string | null;
+  theme?: string | null;
+  topic?: string | null;
   durationMinutes?: number | null;
   difficulty?: string | null;
   aiSuggestion?: AiSuggestionInput | null;

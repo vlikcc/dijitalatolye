@@ -38,6 +38,9 @@ public sealed class ContentDbContext : DbContext
             b.Property(c => c.Subjects).HasColumnType("text[]");
             b.Property(c => c.GradeLevels).HasColumnType("integer[]");
             b.Property(c => c.Difficulty).HasMaxLength(10);
+            b.Property(c => c.GameKind).HasMaxLength(20);
+            b.Property(c => c.Theme).HasMaxLength(Domain.Content.ThemeMaxLength);
+            b.Property(c => c.Topic).HasMaxLength(Domain.Content.TopicMaxLength);
             b.Property(c => c.CoverImageBucket).HasMaxLength(120);
             b.Property(c => c.CoverImageKey).HasMaxLength(500);
             b.Property(c => c.PublishedBucket).HasMaxLength(120);

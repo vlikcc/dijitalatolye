@@ -26,6 +26,12 @@ public sealed record ContentPublishedV1 : IntegrationEvent
     /// <c>GET /contents/{ContentId}/cover</c> üzerinden servis edilir. Eski mesajlarda yoktur → false.
     /// </summary>
     public bool HasCover { get; init; }
+    /// <summary>Oyun türü (Eğitimsel | Strateji); yalnızca oyunlarda. Eski mesajlarda yoktur → null.</summary>
+    public string? GameKind { get; init; }
+    /// <summary>MEB tema/ünite adı; yalnızca ders içeriklerinde. Eski mesajlarda yoktur → null.</summary>
+    public string? Theme { get; init; }
+    /// <summary>Konu; yalnızca ders içeriklerinde. Eski mesajlarda yoktur → null.</summary>
+    public string? Topic { get; init; }
     /// <summary>
     /// Yeni bir yayın değil, mevcut yayının tekrar gönderimi (arama dizinini yeniden doldurma).
     /// Bildirim ve analitik gibi yan etkili tüketiciler tekrarları atlar. Eski mesajlarda yoktur → false.

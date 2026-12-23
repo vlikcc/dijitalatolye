@@ -147,6 +147,9 @@ export class ContentDetailComponent implements OnInit {
     if (stage) rows.push(['Kademe', stage]);
     if (c.gradeLevels?.length) rows.push(['Sınıf', c.gradeLevels.map(gradeLabel).join(', ')]);
     if (c.subjects?.length) rows.push(['Ders', c.subjects.join(', ')]);
+    if (c.gameKind) rows.push(['Oyun Türü', c.gameKind]);
+    if (c.theme) rows.push(['Tema / Ünite', c.theme]);
+    if (c.topic) rows.push(['Konu', c.topic]);
     if (c.tags?.length) rows.push(['Etiketler', c.tags.join(', ')]);
     return rows;
   });

@@ -74,6 +74,9 @@ export function stageClass(_stage: string | null): string {
   return 'tg-orange';
 }
 
+/** Oyun türleri (Content servisi yalnızca bu değerleri kabul eder). */
+export const GAME_KINDS = ['Eğitimsel', 'Strateji'];
+
 export function gradeLabel(g: number): string {
   return g <= 0 ? 'Okul Öncesi' : `${g}. Sınıf`;
 }

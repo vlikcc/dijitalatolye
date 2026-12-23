@@ -35,6 +35,7 @@ interface ModerationReport {
 interface ContentMeta {
   id: string; type?: ContentType; subjects?: string[]; gradeLevels?: number[]; difficulty?: string | null;
   outcomeCodes: string[]; tags: string[]; aiSuggestionJson?: string | null;
+  gameKind?: string | null; theme?: string | null; topic?: string | null;
   source?: 'Upload' | 'AiStudio'; generatedByModel?: string | null;
 }
 
@@ -85,6 +86,9 @@ type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
                     <dl class="kv small">
                       <dt>Ders</dt><dd>{{ formatContentSubjects(content()?.subjects) }}</dd>
                       <dt>Sınıf</dt><dd>{{ formatContentGradeLevels(content()?.gradeLevels) }}</dd>
+                      @if (content()?.gameKind) { <dt>Oyun Türü</dt><dd>{{ content()!.gameKind }}</dd> }
+                      @if (content()?.theme) { <dt>Tema / Ünite</dt><dd>{{ content()!.theme }}</dd> }
+                      @if (content()?.topic) { <dt>Konu</dt><dd>{{ content()!.topic }}</dd> }
                       <dt>Zorluk</dt><dd>{{ content()?.difficulty || '—' }}</dd>
                       <dt>Kazanımlar</dt><dd>{{ content()?.outcomeCodes?.join(', ') || '—' }}</dd>
                       <dt>Etiketler</dt><dd>{{ content()?.tags?.join(', ') || '—' }}</dd>

@@ -179,6 +179,9 @@ public static class ContentEndpoints
                     c.EditorNote,
                     Subjects = c.Subjects,
                     GradeLevels = c.GradeLevels,
+                    c.GameKind,
+                    c.Theme,
+                    c.Topic,
                     Grade = FormatGradeLevels(c.GradeLevels),
                     UpdatedAt = c.UpdatedAtUtc,
                     UpdatedAtUtc = c.UpdatedAtUtc,
@@ -272,6 +275,7 @@ public static class ContentEndpoints
                 content.OutcomeCodes = body.OutcomeCodes.ToList();
             if (body.Tags is not null)
                 content.Tags = body.Tags.ToList();
+            content.SetClassification(body.GameKind, body.Theme, body.Topic);
             content.TargetAge = body.TargetAge ?? content.TargetAge;
             content.DurationMinutes = body.DurationMinutes ?? content.DurationMinutes;
             content.Difficulty = NormalizeDifficulty(body.Difficulty) ?? content.Difficulty;
@@ -1078,7 +1082,10 @@ public sealed record UpdateMetadataRequest(
     string? Difficulty,
     string? CoverImageBucket,
     string? CoverImageKey,
-    AiSuggestionInput? AiSuggestion = null);
+    AiSuggestionInput? AiSuggestion = null,
+    string? GameKind = null,
+    string? Theme = null,
+    string? Topic = null);
 
 public sealed record EditorMetadataRequest(
     string[]? OutcomeCodes,
