@@ -176,7 +176,7 @@ export interface AiExtractResponse {
 
 export interface CatalogOutcome { code: string; description: string; }
 /** grades: dersin kazanımı olan 1-12 sınıf seviyeleri (seçmeli dersler 5-8 / 9-12). */
-export interface CatalogSubject { id: string; code: string; name: string; grades?: number[]; }
+export interface CatalogSubject { id: string; code: string; name: string; grades?: number[]; /** Temel ders mi (seçmeli ve müzik/spor okulu programları değil)? */ core?: boolean; }
 export interface CatalogGrade { id: number; code: string; name: string; educationStage?: string | null; }
 export interface CatalogTag { id: string; slug: string; displayName: string; status: string; usageCount: number; }
 

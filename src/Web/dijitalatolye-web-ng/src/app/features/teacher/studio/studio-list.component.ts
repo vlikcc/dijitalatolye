@@ -6,7 +6,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
-import { CatalogOutcome, CatalogSubject, formatContentGradeLevels, formatContentSubjects } from '@core/api/contracts';
+import { CurriculumService } from '@shared/ui/curriculum.service';
+import { CatalogOutcome, formatContentGradeLevels, formatContentSubjects } from '@core/api/contracts';
 import {
   StudioKeySource, StudioModelsResponse, StudioService, StudioSessionSummary, StudioTurnStatus, studioErrorMessage,
 } from '@core/api/studio.service';
@@ -200,6 +201,7 @@ const STATUS_LABELS: Record<StudioTurnStatus, string> = {
 })
 export class StudioListComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly curriculum = inject(CurriculumService);
   private readonly studio = inject(StudioService);
   private readonly router = inject(Router);
 
@@ -233,9 +235,9 @@ export class StudioListComponent implements OnInit {
     `${formatContentSubjects(this.selectedSubjects())} · ${formatContentGradeLevels(this.selectedGrades())}`);
 
   ngOnInit(): void {
-    this.api.get<CatalogSubject[]>('/catalog/subjects').subscribe({
+    this.curriculum.subjects$.subscribe({
       next: (list) => {
-        const names = (list ?? []).map((s) => s.name).filter(Boolean);
+        const names = list.map((s) => s.name);
         if (names.length) this.availableSubjects.set(names);
       },
     });

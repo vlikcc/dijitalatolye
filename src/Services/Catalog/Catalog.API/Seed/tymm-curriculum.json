@@ -14948,5 +14948,248 @@
     ]
    }
   ]
+ },
+ {
+  "gradeCode": "4",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Günlük Hayat ve Din",
+    "topics": []
+   },
+   {
+    "name": "Allah Sevgisi",
+    "topics": []
+   },
+   {
+    "name": "Peygamberlerin Sevgisi",
+    "topics": []
+   },
+   {
+    "name": "Ahlaki Değerlerimiz",
+    "topics": []
+   },
+   {
+    "name": "Haklar ve Sorumluluklar",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "5",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Allah İnancı",
+    "topics": []
+   },
+   {
+    "name": "Namaz",
+    "topics": []
+   },
+   {
+    "name": "Kur’an-ı Kerim",
+    "topics": []
+   },
+   {
+    "name": "Peygamber Kıssaları",
+    "topics": []
+   },
+   {
+    "name": "Mimarimizde Dini Motifler",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "6",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Peygamber ve İlahi Kitap İnancı",
+    "topics": []
+   },
+   {
+    "name": "Ramazan ve Oruç",
+    "topics": []
+   },
+   {
+    "name": "Ahlaki Davranışlar",
+    "topics": []
+   },
+   {
+    "name": "Peygamberliğinden Önce Hz. Muhammed",
+    "topics": []
+   },
+   {
+    "name": "Kültürümüzdeki Dini Motifler",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "7",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Melek ve Ahiret İnancı",
+    "topics": []
+   },
+   {
+    "name": "Hac, Umre ve Kurban",
+    "topics": []
+   },
+   {
+    "name": "İslam Düşüncesinde Yorumlar",
+    "topics": []
+   },
+   {
+    "name": "Peygamber Olarak Hz. Muhammed",
+    "topics": []
+   },
+   {
+    "name": "Yaşayan Dünya Dinleri",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "8",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Kader İnancı",
+    "topics": []
+   },
+   {
+    "name": "Zekât ve Sadaka",
+    "topics": []
+   },
+   {
+    "name": "Din ve Sosyal Hayat",
+    "topics": []
+   },
+   {
+    "name": "Kur’an ve İnsan",
+    "topics": []
+   },
+   {
+    "name": "Müslümanların Bilim ve Kültüre Katkısı",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "9",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Allah-İnsan İlişkisi",
+    "topics": []
+   },
+   {
+    "name": "İslam’da İnanç Esasları",
+    "topics": []
+   },
+   {
+    "name": "İslam’da İbadetler",
+    "topics": []
+   },
+   {
+    "name": "İslam’da Ahlak İlkeleri",
+    "topics": []
+   },
+   {
+    "name": "Kur’an’a Göre Hz. Muhammed",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "10",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "İslamda Varlık ve Bilgi",
+    "topics": []
+   },
+   {
+    "name": "Allah’ı Tanımak",
+    "topics": []
+   },
+   {
+    "name": "İslam’ın Evrensel Mesajları",
+    "topics": []
+   },
+   {
+    "name": "Din, Çevre ve Teknoloji",
+    "topics": []
+   },
+   {
+    "name": "İslam Düşüncesinde İtikadi-Siyasi ve Fıkhi",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "11",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Kader, İrade ve Sorumluluk",
+    "topics": []
+   },
+   {
+    "name": "Din, Felsefe, Bilim ve Sanat",
+    "topics": []
+   },
+   {
+    "name": "İslam Medeniyeti ve Gönül Coğrafyamız",
+    "topics": []
+   },
+   {
+    "name": "İnançla İlgili Meseleler",
+    "topics": []
+   },
+   {
+    "name": "Yahudilik ve Hristiyanlık",
+    "topics": []
+   }
+  ]
+ },
+ {
+  "gradeCode": "12",
+  "subjectCode": "din",
+  "subjectName": "Din Kültürü ve Ahlak Bilgisi",
+  "themes": [
+   {
+    "name": "Kur’an-ı Kerim",
+    "topics": []
+   },
+   {
+    "name": "Din ve Aile",
+    "topics": []
+   },
+   {
+    "name": "Güncel Dinî Meseleler",
+    "topics": []
+   },
+   {
+    "name": "İslam Düşüncesinde Tasavvufi Yorumlar",
+    "topics": []
+   },
+   {
+    "name": "Hint ve Çin Dinleri",
+    "topics": []
+   }
+  ]
  }
 ]

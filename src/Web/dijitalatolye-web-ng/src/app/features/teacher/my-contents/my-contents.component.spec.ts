@@ -28,6 +28,7 @@ describe('MyContentsComponent filtreleri', () => {
     http.expectOne('/api/catalog/subjects').flush([
       { id: '1', code: 'matematik', name: 'Matematik', grades: [5, 6] },
       { id: '2', code: 'fizik', name: 'Fizik', grades: [9] },
+      { id: '3', code: 'robotik-kodlama', name: 'Robotik Kodlama', grades: [5, 6], core: false },
     ]);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;

@@ -18,7 +18,8 @@ describe('CatalogComponent', () => {
     fixture.detectChanges();
     http.match((r) => r.url.endsWith('/search/contents')).forEach((r) => r.flush({ total: 0, items: [], facets: {} }));
     http.match((r) => r.url.endsWith('/catalog/subjects')).forEach((r) => r.flush([
-      { id: '1', name: 'Fen Bilimleri', code: 'fen', grades: [6] }, { id: '2', name: 'Fizik', code: 'fizik', grades: [9] }]));
+      { id: '1', name: 'Fen Bilimleri', code: 'fen', grades: [6] }, { id: '2', name: 'Fizik', code: 'fizik', grades: [9] },
+      { id: '3', name: 'Robotik Kodlama', code: 'robotik-kodlama', grades: [6], core: false }]));
     fixture.detectChanges();
     const labels = (k: Parameters<CatalogComponent['optionsFor']>[0]) => fixture.componentInstance.optionsFor(k).map((o) => o.label);
     return { fixture, http, labels };

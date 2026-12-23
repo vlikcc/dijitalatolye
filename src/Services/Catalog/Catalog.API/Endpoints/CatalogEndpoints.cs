@@ -35,7 +35,7 @@ public static class CatalogEndpoints
 
         // grades: dersin kazanımı bulunan 1-12 sınıf seviyeleri (seçmeli programlar 5-8 / 9-12'ye açılır);
         // yükleme ekranı ders listesini seçilen sınıfa göre süzmek için kullanır.
-        catalog.MapGet("/subjects", async (CatalogDbContext db, CancellationToken ct) =>
+        catalog.MapGet("/subjects", async (CatalogDbContext db, Curriculum curriculum, CancellationToken ct) =>
         {
             var subjects = await db.Subjects.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
             var grades = await db.Grades.AsNoTracking().ToDictionaryAsync(g => g.Id, ct);
@@ -56,7 +56,11 @@ public static class CatalogEndpoints
                 s.Code,
                 s.Name,
                 s.IconUrl,
-                Grades = levels.GetValueOrDefault(s.Id, []),
+                Core = CoreSubjects.Contains(s.Code),
+                Grades = levels.GetValueOrDefault(s.Id, [])
+                    .Union(curriculum.GradesOf(s.Code))
+                    .Union(CoreSubjects.ExtraGradesOf(s.Code))
+                    .Order(),
             });
         });
 

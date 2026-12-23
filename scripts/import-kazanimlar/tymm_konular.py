@@ -22,7 +22,7 @@ import sys
 from collections import Counter
 
 from tymm_kazanimlar import (
-    DEFAULT_SUBJECTS_OUT, GRADE_BY_SINIF_ID, LOW_PRIORITY_SLUGS, SEED_DIR, SKIP_SLUGS, SUBJECT_MAP, auto_subject,
+    DEFAULT_OUT as OUTCOMES_FILE, DEFAULT_SUBJECTS_OUT, GRADE_BY_SINIF_ID, LOW_PRIORITY_SLUGS, SEED_DIR, SKIP_SLUGS, SUBJECT_MAP, auto_subject,
 )
 
 DEFAULT_OUT = os.path.join(SEED_DIR, "tymm-curriculum.json")
@@ -181,6 +181,38 @@ def build(raw: list[dict], subject_names: dict[str, str]) -> list[dict]:
     return sorted(out.values(), key=lambda e: (order[e["gradeCode"]], e["subjectCode"]))
 
 
+_UPPER_TO_LOWER = str.maketrans({"I": "ı", "İ": "i"})
+_SMALL_WORDS = {"ve", "ile", "veya"}
+
+
+def turkish_title(name: str) -> str:
+    """'KUR’AN-I KERİM' → 'Kur’an-ı Kerim'"""
+    words = []
+    for i, w in enumerate(name.replace("'", "’").translate(_UPPER_TO_LOWER).lower().split()):
+        if i and w in _SMALL_WORDS:
+            words.append(w)
+            continue
+        parts = [w] if re.search(r"-[ıiuü]$", w) else w.split("-")
+        words.append("-".join(("İ" if p[0] == "i" else p[0].upper()) + p[1:] for p in parts if p))
+    return " ".join(words)
+
+
+def add_missing_subjects(rows: list[dict], outcomes: list[dict], codes: tuple[str, ...]) -> None:
+    """TYMM sitesinde programı olmayan derslerin ünitelerini kazanım tohumundan ekler (konu listesi olmadan)."""
+    have = {(r["gradeCode"], r["subjectCode"]) for r in rows}
+    added: dict[tuple[str, str], dict] = {}
+    for o in sorted(outcomes, key=lambda o: o["unitOrder"]):
+        key = (o["gradeCode"], o["subjectCode"])
+        if o["subjectCode"] not in codes or key in have:
+            continue
+        entry = added.setdefault(key, {"gradeCode": key[0], "subjectCode": key[1],
+                                       "subjectName": o["subjectName"], "themes": []})
+        name = turkish_title(o["unitName"])
+        if all(t["name"] != name for t in entry["themes"]):
+            entry["themes"].append({"name": name, "topics": []})
+    rows.extend(added[k] for k in sorted(added, key=lambda k: int(k[0])))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tymm-mcp", default=os.environ.get("TYMM_MCP_DIR"))
@@ -199,6 +231,7 @@ def main() -> None:
 
     names = {s["code"]: s["name"] for s in json.load(open(DEFAULT_SUBJECTS_OUT, encoding="utf-8"))}
     rows = build(raw, names)
+    add_missing_subjects(rows, json.load(open(OUTCOMES_FILE, encoding="utf-8")), ("din",))
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, indent=1)
         f.write("\n")

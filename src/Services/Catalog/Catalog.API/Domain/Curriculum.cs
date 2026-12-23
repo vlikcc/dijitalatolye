@@ -24,6 +24,12 @@ public sealed class Curriculum
             stream, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? []);
     }
 
+    /// <summary>Dersin kendi programı bulunan 1-12 sınıf seviyeleri (seçmeli programlar hariç).</summary>
+    public IEnumerable<int> GradesOf(string subjectCode) => _byGrade
+        .Where(g => g.Any(e => string.Equals(e.SubjectCode, subjectCode, StringComparison.OrdinalIgnoreCase)))
+        .Select(g => int.TryParse(g.Key, out var n) ? n : 0)
+        .Where(n => n is >= 1 and <= 12);
+
     /// <summary>
     /// Dersin (ad veya kod) verilen sınıftaki temaları, program sırasıyla. 5-8 ve 9-12. sınıflar kademenin
     /// seçmeli programlarını da içerir. Sınıf verilmezse tüm sınıflar; aynı adlı temaların konuları birleşir.

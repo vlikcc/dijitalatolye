@@ -6,7 +6,7 @@ import { EMPTY, catchError, switchMap, throwError, timer, Subscription, forkJoin
 import { ApiService } from '@core/api/api.service';
 import { ChunkedUploadService } from '@core/api/chunked-upload.service';
 import {
-  AiExtractResponse, CatalogOutcome, CatalogSubject,
+  AiExtractResponse, CatalogOutcome,
   ContentProcessingStatusResponse, ContentType, MetadataExtractResponse,
   UpdateMetadataRequest,
 } from '@core/api/contracts';
@@ -274,6 +274,7 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
 })
 export class UploadComponent {
   private readonly api = inject(ApiService);
+  private readonly curriculum = inject(CurriculumService);
   private readonly chunkedUpload = inject(ChunkedUploadService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -357,7 +358,7 @@ export class UploadComponent {
   readonly theme = signal('');
   readonly topic = signal('');
   /** Seçili ders ve sınıfların TYMM tema/üniteleri. */
-  readonly themes = inject(CurriculumService).themesFor(computed(() => {
+  readonly themes = this.curriculum.themesFor(computed(() => {
     const ready = this.phase() === 'form' && this.selectedType() === 'DigitalContent' && this.selectedGradeLevels().length > 0;
     return { subjects: ready ? this.selectedSubjects() : [], grades: this.selectedGradeLevels() };
   }));
@@ -374,9 +375,10 @@ export class UploadComponent {
   /** Seçili sınıflarda okutulan dersler (+ zaten seçilmiş olanlar); sınıf seçilmediyse tümü. */
   readonly visibleSubjects = computed(() => {
     const grades = this.selectedGradeLevels();
-    const all = this.catalogSubjects();
-    if (!grades.length) return all;
     const selected = this.selectedSubjects();
+    // Listede olmayan seçili ders (ör. yapay zekâ önerisi) de görünür, kaldırılabilir.
+    const all = [...new Set([...this.catalogSubjects(), ...selected])];
+    if (!grades.length) return all;
     const byName = this.subjectGrades();
     return all.filter((name) => {
       const levels = byName[name];
@@ -411,10 +413,9 @@ export class UploadComponent {
       this.uploadSub?.unsubscribe();
       this.stopGuardPolling();
     });
-    // Dersleri katalogdan yükle (TYMM öğretim programlarındaki tüm dersler); hata halinde fallback liste kalır.
-    this.api.get<CatalogSubject[]>('/catalog/subjects').subscribe({
-      next: (list) => {
-        const subjects = (list ?? []).filter((s) => !!s.name);
+    // Dersleri katalogdan yükle (yalnızca temel dersler); hata halinde fallback liste kalır.
+    this.curriculum.subjects$.subscribe({
+      next: (subjects) => {
         if (!subjects.length) return;
         this.catalogSubjects.set(subjects.map((s) => s.name));
         this.subjectGrades.set(Object.fromEntries(subjects.map((s) => [s.name, s.grades ?? []])));

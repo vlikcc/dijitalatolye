@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '@core/api/api.service';
 import {
-  CatalogOutcome, CatalogSubject, ContentDetail, ContentType, formatContentGradeLevels, formatContentSubjects,
+  CatalogOutcome, ContentDetail, ContentType, formatContentGradeLevels, formatContentSubjects,
   UpdateMetadataRequest,
 } from '@core/api/contracts';
 import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
@@ -58,7 +58,7 @@ function withCurrent(list: string[], current: string): string[] {
           <div class="space-y-2">
             <label class="text-xs font-semibold text-muted">Dersler</label>
             <div class="flex flex-wrap gap-2">
-              @for (s of availableSubjects(); track s) {
+              @for (s of subjectChoices(); track s) {
                 <button type="button" (click)="toggleSubject(s)"
                   [class]="selectedSubjects().includes(s)
                     ? 'px-3 py-1.5 rounded-lg text-sm font-medium border border-brand-400 bg-brand-50 text-brand-800'
@@ -206,6 +206,7 @@ function withCurrent(list: string[], current: string): string[] {
 })
 export class ContentEditComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly curriculum = inject(CurriculumService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -219,6 +220,8 @@ export class ContentEditComponent implements OnInit {
   readonly state = signal<string>('');
   readonly editable = computed(() => this.state() === 'Draft' || this.state() === 'RevisionRequested');
 
+  /** Temel dersler + içeriğin kayıtlı dersleri (kaldırılabilsin diye). */
+  readonly subjectChoices = computed(() => [...new Set([...this.availableSubjects(), ...this.selectedSubjects()])]);
   readonly availableSubjects = signal<string[]>(['Matematik', 'Türkçe', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce']);
   readonly selectedSubjects = signal<string[]>([]);
   readonly selectedGradeLevels = signal<number[]>([]);
@@ -239,7 +242,7 @@ export class ContentEditComponent implements OnInit {
   readonly type = signal<ContentType | null>(null);
   readonly gameKinds = GAME_KINDS;
   readonly theme = signal('');
-  private readonly themes = inject(CurriculumService).themesFor(computed(() => ({
+  private readonly themes = this.curriculum.themesFor(computed(() => ({
     subjects: this.type() === 'DigitalContent' && this.selectedGradeLevels().length ? this.selectedSubjects() : [],
     grades: this.selectedGradeLevels(),
   })));
@@ -260,9 +263,9 @@ export class ContentEditComponent implements OnInit {
     if (!id) { this.loadError.set(true); this.loading.set(false); return; }
     this.contentId = id;
 
-    this.api.get<CatalogSubject[]>('/catalog/subjects').subscribe({
+    this.curriculum.subjects$.subscribe({
       next: (list) => {
-        const names = (list ?? []).map((s) => s.name).filter(Boolean);
+        const names = list.map((s) => s.name);
         if (names.length) this.availableSubjects.set(names);
       },
     });

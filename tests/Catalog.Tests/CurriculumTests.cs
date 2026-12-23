@@ -29,6 +29,16 @@ public sealed class CurriculumTests
     }
 
     [Fact]
+    public void Core_subjects_have_grades_and_themes_in_seed()
+    {
+        Seed.GradesOf("turk-dili-edebiyat").Should().BeEquivalentTo([9, 10, 11, 12]);
+        Seed.GradesOf("din").Should().BeEquivalentTo(Enumerable.Range(4, 9));
+        Seed.ThemesOf("Din Kültürü ve Ahlak Bilgisi", 5).Select(x => x.Name).Should().Contain("Kur’an-ı Kerim");
+        CoreSubjects.Contains("din").Should().BeTrue();
+        CoreSubjects.Contains("robotik-kodlama").Should().BeFalse();
+    }
+
+    [Fact]
     public void Electives_are_included_and_same_named_themes_are_merged()
     {
         var c = new Curriculum(

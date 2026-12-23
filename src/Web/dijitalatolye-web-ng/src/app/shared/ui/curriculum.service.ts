@@ -13,8 +13,9 @@ export class CurriculumService {
   private readonly api = inject(ApiService);
   private readonly cache = new Map<string, Observable<CurriculumTheme[]>>();
 
+  /** Yalnızca temel dersler; seçmeliler ve müzik/spor okulu programları öğretmene sunulmaz. */
   readonly subjects$ = this.api.get<CatalogSubject[]>('/catalog/subjects').pipe(
-    map((l) => l ?? []), catchError(() => of([] as CatalogSubject[])), shareReplay(1));
+    map((l) => (l ?? []).filter((s) => s.core !== false && !!s.name)), catchError(() => of([] as CatalogSubject[])), shareReplay(1));
 
   /** Seçili ders(ler) ve sınıf(lar)ın temaları; aynı adlı temaların konuları birleşir. Sınıf yoksa dersin tüm sınıfları. */
   themes(q: ThemeQuery): Observable<CurriculumTheme[]> {
