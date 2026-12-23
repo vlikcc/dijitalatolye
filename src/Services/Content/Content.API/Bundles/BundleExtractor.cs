@@ -44,6 +44,9 @@ public sealed class BundleExtractor
     /// <summary>Bu boyutun üstündeki ZIP girdileri yüklenmeden önce bellek yerine geçici dosyada tutulur.</summary>
     private const long InMemoryEntryLimit = 16L * 1024 * 1024;
 
+    /// <summary>MinIO SDK'nın parçalı yüklemeye geçtiği boyut.</summary>
+    private const long MultipartThreshold = 5L * 1024 * 1024;
+
     private readonly IMinioClient _minio;
     private readonly ILogger<BundleExtractor> _logger;
 
@@ -131,8 +134,16 @@ public sealed class BundleExtractor
             .WithObject(key)
             .WithStreamData(data)
             .WithObjectSize(length)
-            .WithContentType(contentType), ct);
+            .WithContentType(ContentTypeForUpload(contentType, length)), ct);
     }
+
+    /// <summary>
+    /// MinIO SDK 5 MB ve üstünü parçalı yükler; parçalı yüklemeyi başlatan istekte <c>charset</c> parametresi
+    /// imzayı bozar (SignatureDoesNotMatch) ve paketin tamamı yayına açılamaz. Bu boyutta parametre atılır;
+    /// tarayıcı kodlamayı sayfanın <c>meta charset</c> bilgisinden alır.
+    /// </summary>
+    public static string ContentTypeForUpload(string contentType, long length) =>
+        length < MultipartThreshold ? contentType : contentType.Split(';', 2)[0].TrimEnd();
 
     private static async Task<MemoryStream> CopyToMemoryAsync(Stream source, CancellationToken ct)
     {
