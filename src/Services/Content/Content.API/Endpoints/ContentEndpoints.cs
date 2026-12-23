@@ -354,19 +354,15 @@ public static class ContentEndpoints
             if (version is null)
                 return Results.NotFound();
 
-            var publicBase = string.IsNullOrWhiteSpace(minioOpts.PublicEndpoint)
-                ? $"http://{minioOpts.Endpoint}"
-                : minioOpts.PublicEndpoint.TrimEnd('/');
-
             // Zaten yayınlanmışsa published kopyayı kullan.
             if (!string.IsNullOrWhiteSpace(content.PublishedBucket) && !string.IsNullOrWhiteSpace(content.PublishedKey))
-                return Results.Ok(new { url = $"{publicBase}/{content.PublishedBucket}/{content.PublishedKey}" });
+                return Results.Ok(new { url = minioOpts.PublicUrl(content.PublishedBucket, content.PublishedKey) });
 
             var publishedBucket = config["Minio:BucketPublished"] ?? "dijitalatolye-content-published";
             var prefix = $"preview/{content.Id:N}/{version.Id:N}";
             var result = await extractor.ExtractToPublishedAsync(
                 version.StorageBucket, version.StorageKey, version.ManifestEntry, publishedBucket, prefix, ct);
-            return Results.Ok(new { url = $"{publicBase}/{publishedBucket}/{result.EntryKey}" });
+            return Results.Ok(new { url = minioOpts.PublicUrl(publishedBucket, result.EntryKey) });
         }).RequireAuthorization(Policies.EditorOrAbove);
 
         // Yayın öncesi kapak: kapak paket yayına açılırken seçildiği için sahibi ve editör o zamana kadar

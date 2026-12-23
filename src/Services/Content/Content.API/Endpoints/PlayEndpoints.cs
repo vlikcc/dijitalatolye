@@ -36,10 +36,7 @@ public static class PlayEndpoints
             // yönlendirmek hem iframe asset'lerinin (göreceli yollar) çalışmasını sağlar hem de signature gerektirmez.
             if (!string.IsNullOrWhiteSpace(content.PublishedBucket) && !string.IsNullOrWhiteSpace(content.PublishedKey))
             {
-                var publicBase = string.IsNullOrWhiteSpace(minioOpts.PublicEndpoint)
-                    ? $"http://{minioOpts.Endpoint}"
-                    : minioOpts.PublicEndpoint.TrimEnd('/');
-                return Results.Redirect($"{publicBase}/{content.PublishedBucket}/{content.PublishedKey}");
+                return Results.Redirect(minioOpts.PublicUrl(content.PublishedBucket, content.PublishedKey));
             }
 
             // Fallback: extract olmamış (eski) içerikler için presigned URL.
@@ -77,10 +74,7 @@ public static class PlayEndpoints
             var publishedBucket = config["Minio:BucketPublished"] ?? "dijitalatolye-content-published";
             if (c.CoverImageBucket == publishedBucket)
             {
-                var publicBase = string.IsNullOrWhiteSpace(minioOpts.PublicEndpoint)
-                    ? $"http://{minioOpts.Endpoint}"
-                    : minioOpts.PublicEndpoint.TrimEnd('/');
-                return Results.Redirect($"{publicBase}/{c.CoverImageBucket}/{c.CoverImageKey}");
+                return Results.Redirect(minioOpts.PublicUrl(c.CoverImageBucket, c.CoverImageKey));
             }
 
             var url = await presign.Client.PresignedGetObjectAsync(new PresignedGetObjectArgs()
@@ -107,4 +101,14 @@ public sealed class ContentMinioOptions
     public string SecretKey { get; init; } = string.Empty;
     public bool UseSsl { get; init; }
     public string PublicEndpoint { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Public-read nesnenin tarayıcı adresi. Anahtar, öğretmenin ZIP'indeki klasör/dosya adlarını taşır
+    /// ("Ay'ın Evreleri/index.html"); her parça kodlanır, yoksa Kestrel ASCII dışı Location başlığını reddeder (500).
+    /// </summary>
+    public string PublicUrl(string bucket, string key)
+    {
+        var publicBase = string.IsNullOrWhiteSpace(PublicEndpoint) ? $"http://{Endpoint}" : PublicEndpoint.TrimEnd('/');
+        return $"{publicBase}/{bucket}/{string.Join('/', key.Split('/').Select(Uri.EscapeDataString))}";
+    }
 }
