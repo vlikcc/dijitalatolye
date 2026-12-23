@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using DijitalAtolye.Content.API.Domain;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -18,10 +19,7 @@ public sealed class DeepSeekMetadataExtractorTests
           "title": "Kesirler Etkileşimli Ders",
           "description": "Pizza dilimleri üzerinden kesir kavramı.",
           "subject": "Matematik",
-          "gradeLevel": 5,
-          "durationMinutes": 25,
-          "difficulty": "kolay",
-          "tags": ["matematik", "Kesirler", "oyun"],
+          "gradeLevels": [5],
           "confidence": 0.83
         }
         """;
@@ -40,15 +38,13 @@ public sealed class DeepSeekMetadataExtractorTests
 
         var sut = NewSut(http, catalog);
 
-        var result = await sut.ExtractAsync("örnek metin", CancellationToken.None);
+        var result = await sut.ExtractAsync("örnek metin", ContentType.DigitalContent, CancellationToken.None);
 
         result.Title.Should().Be("Kesirler Etkileşimli Ders");
         result.Subject.Should().Be("Matematik");
-        result.GradeLevel.Should().Be(5);
-        result.DurationMinutes.Should().Be(25);
-        result.Difficulty.Should().Be("Easy");
+        result.GradeLevels.Should().Equal(5);
+        result.GameKind.Should().BeNull();
         result.OutcomeCodes.Should().ContainSingle().Which.Should().Be("M.5.1.1.1");
-        result.Tags.Should().BeEquivalentTo(new[] { "matematik", "kesirler", "oyun" });
         result.Confidence.Should().BeApproximately(0.83, 0.001);
         result.CandidateOutcomeCount.Should().Be(2);
         result.RawDraftResponse.Should().NotBeNull();
@@ -61,7 +57,7 @@ public sealed class DeepSeekMetadataExtractorTests
     [Fact]
     public async Task ExtractAsync_DraftPromptListsCatalogSubjects()
     {
-        var draftJson = """{"title":"Robot","subject":"Robotik Kodlama","gradeLevel":6,"tags":[],"confidence":0.7}""";
+        var draftJson = """{"title":"Robot","subject":"Robotik Kodlama","gradeLevels":[6],"tags":[],"confidence":0.7}""";
         var handler = new ScriptedHandler([Ok(draftJson), Ok("""{"outcomeCodes":["RK1.1.1"]}""")]);
         var catalog = Substitute.For<ICatalogOutcomeProvider>();
         catalog.GetSubjectNamesAsync(Arg.Any<CancellationToken>())
@@ -69,7 +65,7 @@ public sealed class DeepSeekMetadataExtractorTests
         catalog.GetAsync("Robotik Kodlama", 6, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new List<CatalogOutcomeDto> { new("RK1.1.1", "Robotik sistemlere ilişkin temel kavramları sınıflandırabilme") });
 
-        var result = await NewSut(new HttpClient(handler), catalog).ExtractAsync("robot kodlama", CancellationToken.None);
+        var result = await NewSut(new HttpClient(handler), catalog).ExtractAsync("robot kodlama", ContentType.DigitalContent, CancellationToken.None);
 
         handler.Bodies[0].Should().Contain("Geçerli dersler: Matematik, Robotik Kodlama, Oyun ve Oyun Etkinlikleri (Satranç)");
         result.Subject.Should().Be("Robotik Kodlama");
@@ -79,12 +75,12 @@ public sealed class DeepSeekMetadataExtractorTests
     [Fact]
     public async Task ExtractAsync_FallsBackToDefaultSubjectsWhenCatalogHasNone()
     {
-        var draftJson = """{"title":"X","subject":null,"gradeLevel":null,"tags":[],"confidence":0.1}""";
+        var draftJson = """{"title":"X","subject":null,"gradeLevels":[],"tags":[],"confidence":0.1}""";
         var handler = new ScriptedHandler([Ok(draftJson)]);
         var catalog = Substitute.For<ICatalogOutcomeProvider>();
         catalog.GetSubjectNamesAsync(Arg.Any<CancellationToken>()).Returns(new List<string>());
 
-        await NewSut(new HttpClient(handler), catalog).ExtractAsync("metin", CancellationToken.None);
+        await NewSut(new HttpClient(handler), catalog).ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
 
         handler.Bodies[0].Should().Contain("Geçerli dersler: Matematik, Türkçe, Fen Bilimleri, Sosyal Bilgiler, İngilizce");
     }
@@ -92,14 +88,14 @@ public sealed class DeepSeekMetadataExtractorTests
     [Fact]
     public async Task ExtractAsync_SkipsOutcomeCallWhenSubjectAndGradeAreNull()
     {
-        var draftJson = """{"title":"X","subject":null,"gradeLevel":null,"tags":[],"confidence":0.1}""";
+        var draftJson = """{"title":"X","subject":null,"gradeLevels":[],"tags":[],"confidence":0.1}""";
         var handler = new ScriptedHandler([Ok(draftJson)]);
         var http = new HttpClient(handler);
 
         var catalog = Substitute.For<ICatalogOutcomeProvider>();
         var sut = NewSut(http, catalog);
 
-        var result = await sut.ExtractAsync("metin", CancellationToken.None);
+        var result = await sut.ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
 
         result.OutcomeCodes.Should().BeEmpty();
         result.CandidateOutcomeCount.Should().Be(0);
@@ -110,7 +106,7 @@ public sealed class DeepSeekMetadataExtractorTests
     [Fact]
     public async Task ExtractAsync_SkipsOutcomeCallWhenCatalogIsEmpty()
     {
-        var draftJson = """{"subject":"Matematik","gradeLevel":5,"tags":[],"confidence":0.5}""";
+        var draftJson = """{"subject":"Matematik","gradeLevels":[5],"tags":[],"confidence":0.5}""";
         var handler = new ScriptedHandler([Ok(draftJson)]);
         var http = new HttpClient(handler);
 
@@ -120,7 +116,7 @@ public sealed class DeepSeekMetadataExtractorTests
 
         var sut = NewSut(http, catalog);
 
-        var result = await sut.ExtractAsync("metin", CancellationToken.None);
+        var result = await sut.ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
 
         result.OutcomeCodes.Should().BeEmpty();
         result.CandidateOutcomeCount.Should().Be(0);
@@ -130,7 +126,7 @@ public sealed class DeepSeekMetadataExtractorTests
     [Fact]
     public async Task ExtractAsync_OutcomeParseFailure_DoesNotFailWholeRequest()
     {
-        var draftJson = """{"subject":"Matematik","gradeLevel":5,"tags":[],"confidence":0.7}""";
+        var draftJson = """{"subject":"Matematik","gradeLevels":[5],"tags":[],"confidence":0.7}""";
         var handler = new ScriptedHandler([Ok(draftJson), Ok("{bozuk")]);
         var http = new HttpClient(handler);
 
@@ -140,11 +136,68 @@ public sealed class DeepSeekMetadataExtractorTests
 
         var sut = NewSut(http, catalog);
 
-        var result = await sut.ExtractAsync("metin", CancellationToken.None);
+        var result = await sut.ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
 
         result.Subject.Should().Be("Matematik");
         result.OutcomeCodes.Should().BeEmpty();
         result.CandidateOutcomeCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_Lesson_PicksThemeAndTopicOnlyFromCatalogAcrossGrades()
+    {
+        var handler = new ScriptedHandler(
+        [
+            Ok("""{"title":"X","subject":"Matematik","gradeLevels":[6,5,40],"confidence":0.7}"""),
+            Ok("""{"theme":"Geometrik Şekiller","topic":"Uydurma Konu","outcomeCodes":[]}"""),
+        ]);
+        var catalog = Substitute.For<ICatalogOutcomeProvider>();
+        catalog.GetThemesAsync("Matematik", 5, Arg.Any<CancellationToken>())
+            .Returns(new List<CatalogThemeDto> { new("Geometrik Şekiller", ["Açı Ölçme"]) });
+        catalog.GetThemesAsync("Matematik", 6, Arg.Any<CancellationToken>())
+            .Returns(new List<CatalogThemeDto> { new("Geometrik Şekiller", ["Üçgenler"]) });
+
+        var result = await NewSut(new HttpClient(handler), catalog)
+            .ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
+
+        result.GradeLevels.Should().Equal(5, 6);
+        result.Theme.Should().Be("Geometrik Şekiller");
+        result.Topic.Should().BeNull("listede olmayan konu önerilmez");
+        handler.Bodies[1].Should().Contain("Açı Ölçme").And.Contain("Üçgenler");
+    }
+
+    [Fact]
+    public async Task ExtractAsync_Game_SuggestsOnlyStagesAndGameKind()
+    {
+        // Model fazladan ders/kazanım döndürse de oyunda yok sayılır.
+        var handler = new ScriptedHandler([Ok("""
+            {"title":"Kale","description":"d","stages":["İlkokul","Ortaokul"],"gameKind":"Strateji","subject":"Matematik",
+             "gradeLevels":[5],"outcomeCodes":["M.5.1.1.1"],"confidence":0.9}
+            """)]);
+        var catalog = Substitute.For<ICatalogOutcomeProvider>();
+
+        var result = await NewSut(new HttpClient(handler), catalog).ExtractAsync("metin", ContentType.Game, CancellationToken.None);
+
+        result.GradeLevels.Should().Equal(1, 2, 3, 4, 5, 6, 7, 8);
+        result.GameKind.Should().Be("Strateji");
+        result.Subject.Should().BeNull();
+        result.OutcomeCodes.Should().BeEmpty();
+        handler.CallCount.Should().Be(1, "oyunda kazanım araması yapılmaz");
+        handler.Bodies[0].Should().NotContain("outcomeCodes").And.NotContain("Geçerli dersler");
+        catalog.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ExtractAsync_EBook_SuggestsOnlyStages()
+    {
+        var handler = new ScriptedHandler([Ok("""{"title":"Masal","stages":["Okul Öncesi"],"gameKind":"Eğitimsel","confidence":0.9}""")]);
+
+        var result = await NewSut(new HttpClient(handler), Substitute.For<ICatalogOutcomeProvider>())
+            .ExtractAsync("metin", ContentType.EBook, CancellationToken.None);
+
+        result.GradeLevels.Should().Equal(0);
+        result.GameKind.Should().BeNull();
+        handler.CallCount.Should().Be(1);
     }
 
     [Fact]
@@ -155,7 +208,7 @@ public sealed class DeepSeekMetadataExtractorTests
         var sut = NewSut(http, Substitute.For<ICatalogOutcomeProvider>());
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            sut.ExtractAsync("metin", CancellationToken.None));
+            sut.ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None));
     }
 
     [Fact]
@@ -169,7 +222,7 @@ public sealed class DeepSeekMetadataExtractorTests
         var sut = NewSut(http, Substitute.For<ICatalogOutcomeProvider>());
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            sut.ExtractAsync("metin", CancellationToken.None));
+            sut.ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None));
     }
 
     private static DeepSeekMetadataExtractor NewSut(HttpClient http, ICatalogOutcomeProvider catalog) =>

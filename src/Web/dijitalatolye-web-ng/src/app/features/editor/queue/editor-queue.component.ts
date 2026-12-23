@@ -6,7 +6,7 @@ import { ContentType } from '@core/api/contracts';
 import { AccountSideComponent } from '@layouts/shell/account-side.component';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { PagerComponent } from '@shared/ui/form-bits.component';
-import { fmtDate, stageClass, stageOf, typeMeta } from '@shared/ui/atolye';
+import { fmtDate, stageClass, stagesOf, typeMeta } from '@shared/ui/atolye';
 import { DraftCoverService } from '@shared/ui/draft-cover.service';
 
 interface QueueItem {
@@ -55,7 +55,7 @@ const AI_STATES: Record<string, { label: string; cls: string }> = {
               <tr tabindex="0" [attr.data-open]="r.item.id" [attr.aria-label]="r.item.title + ' içeriğini değerlendir'" (click)="open(r.item.id)" (keydown.enter)="open(r.item.id)" (keydown.space)="$event.preventDefault(); open(r.item.id)">
                 <td><img class="thumb" [src]="r.cover" alt="" (error)="coverFailed(r.item.contentId)" /></td>
                 <td><b>{{ r.item.title }}</b>@if (r.desc) { <small class="clamp1">{{ r.desc }}</small> }</td>
-                <td>@if (r.stage) { <span class="tag {{ stageCls(r.stage) }}">{{ r.stage }}</span> } @else { <span class="muted">—</span> }</td>
+                <td>@for (s of r.stages; track s) { <span class="tag {{ stageCls(s) }}">{{ s }}</span> } @empty { <span class="muted">—</span> }</td>
                 <td>@if (r.subject) { <span class="tag tg-green">{{ r.subject }}</span> } @else { <span class="muted">—</span> }</td>
                 <td>@if (r.known) { <span class="tag tg-blue">{{ r.meta.label }}</span> } @else { <span class="muted">—</span> }</td>
                 <td>{{ fmtDate(r.item.enqueuedAtUtc, true) }}</td>
@@ -103,14 +103,14 @@ export class EditorQueueComponent implements OnInit, OnDestroy {
       .map((item) => {
         const m = this.metas()[item.contentId];
         const meta = typeMeta(m?.type);
-        const stage = stageOf(m?.gradeLevels);
+        const stages = stagesOf(m?.gradeLevels);
         const subject = m?.subjects?.[0] ?? null;
         const badge = AI_STATES[item.aiDecision] ?? { label: 'İnceleme Bekliyor', cls: 'st-pending' };
         const cover = this.covers()[item.contentId] ?? meta.cover;
-        return { item, meta, cover, known: !!m?.type, stage, subject, desc: m?.description ?? '', badge };
+        return { item, meta, cover, known: !!m?.type, stages, subject, desc: m?.description ?? '', badge };
       })
       .filter((r) => !this.state() || r.badge.label === this.state())
-      .filter((r) => !q || [r.item.title, r.desc, r.meta.label, r.subject, r.stage, r.badge.label].join(' ').toLocaleLowerCase('tr').includes(q))
+      .filter((r) => !q || [r.item.title, r.desc, r.meta.label, r.subject, ...r.stages, r.badge.label].join(' ').toLocaleLowerCase('tr').includes(q))
       // En uzun süredir bekleyen en üstte (prototipteki sıralama).
       .sort((a, b) => a.item.enqueuedAtUtc.localeCompare(b.item.enqueuedAtUtc));
   });

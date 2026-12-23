@@ -12,7 +12,7 @@ import { FavoritesService } from '@shared/ui/favorites.service';
 import { ToastService } from '@shared/ui/toast.service';
 import { PublicationService } from '@shared/ui/publication.service';
 import { SearchDoc, toCard } from '@shared/ui/search';
-import { fmtDate, gradeLabel, stageOf, typeMeta } from '@shared/ui/atolye';
+import { fmtDate, gradeTags, stagesOf, typeMeta } from '@shared/ui/atolye';
 
 interface Comment { id: string; body: string; userId: string; createdAt: string; }
 
@@ -80,7 +80,7 @@ interface Comment { id: string; body: string; userId: string; createdAt: string;
               @if (state() === 'Unpublished') {
                 <div class="notice"><svg daIcon="info"></svg> Bu içerik yayından kaldırıldı; oynatıcı kapalı.</div>
               } @else if (c.slug) {
-                <section class="card view-main"><da-player [slug]="c.slug" [contentId]="contentId()" [title]="c.title" /></section>
+                <section class="card view-main"><da-player [slug]="c.slug" [contentId]="contentId()" [title]="c.title" [type]="c.type" /></section>
               } @else {
                 <div class="notice"><svg daIcon="info"></svg> Bu içerik henüz yayında değil; oynatıcı yayımlandıktan sonra açılır.</div>
               }
@@ -143,9 +143,10 @@ export class ContentDetailComponent implements OnInit {
     const c = this.content();
     if (!c) return [];
     const rows: Array<[string, string]> = [];
-    const stage = stageOf(c.gradeLevels);
-    if (stage) rows.push(['Kademe', stage]);
-    if (c.gradeLevels?.length) rows.push(['Sınıf', c.gradeLevels.map(gradeLabel).join(', ')]);
+    const stages = stagesOf(c.gradeLevels);
+    if (stages.length) rows.push(['Kademe', stages.join(', ')]);
+    const grades = gradeTags(c.type, c.gradeLevels);
+    if (grades.length) rows.push(['Sınıf', grades.join(', ')]);
     if (c.subjects?.length) rows.push(['Ders', c.subjects.join(', ')]);
     if (c.gameKind) rows.push(['Oyun Türü', c.gameKind]);
     if (c.theme) rows.push(['Tema / Ünite', c.theme]);

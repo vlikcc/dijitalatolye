@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using DijitalAtolye.Content.API.Domain;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -11,8 +12,8 @@ namespace DijitalAtolye.Content.API.AiExtraction.Tests;
 public sealed class GeminiMetadataExtractorTests
 {
     private const string DraftJson = """
-    {"title":"Kesirler","description":"Pizza ile kesirler.","subject":"Matematik","gradeLevel":5,
-     "durationMinutes":20,"difficulty":"orta","tags":["Kesir","oyun"],"confidence":0.8}
+    {"title":"Kesirler","description":"Pizza ile kesirler.","subject":"Matematik","gradeLevels":[5],
+     "confidence":0.8}
     """;
 
     [Fact]
@@ -23,11 +24,10 @@ public sealed class GeminiMetadataExtractorTests
         catalog.GetAsync("Matematik", 5, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new List<CatalogOutcomeDto> { new("M.5.1.1.1", "Kesirleri tanır.") });
 
-        var result = await NewSut(handler, catalog).ExtractAsync("metin", CancellationToken.None);
+        var result = await NewSut(handler, catalog).ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
 
         result.Title.Should().Be("Kesirler");
-        result.Difficulty.Should().Be("Medium");
-        result.Tags.Should().Equal("kesir", "oyun");
+        result.GradeLevels.Should().Equal(5);
         result.OutcomeCodes.Should().Equal("M.5.1.1.1");
         result.CandidateOutcomeCount.Should().Be(1);
 
@@ -48,7 +48,7 @@ public sealed class GeminiMetadataExtractorTests
             _ => new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("{}") },
             _ => Ok("""{"title":"Yedek","confidence":0.5}"""));
 
-        var result = await NewSut(handler, Substitute.For<ICatalogOutcomeProvider>()).ExtractAsync("metin", CancellationToken.None);
+        var result = await NewSut(handler, Substitute.For<ICatalogOutcomeProvider>()).ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
 
         result.Title.Should().Be("Yedek");
         handler.Requests.Select(r => r.Uri).Should().Equal(
@@ -64,7 +64,7 @@ public sealed class GeminiMetadataExtractorTests
             Content = new StringContent("""{"error":{"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}"""),
         });
 
-        var act = () => NewSut(handler, Substitute.For<ICatalogOutcomeProvider>()).ExtractAsync("metin", CancellationToken.None);
+        var act = () => NewSut(handler, Substitute.For<ICatalogOutcomeProvider>()).ExtractAsync("metin", ContentType.DigitalContent, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*anahtar*");
         handler.Requests.Should().HaveCount(1);

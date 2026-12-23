@@ -16,7 +16,7 @@ import { SearchDoc } from '@shared/ui/search';
       <a class="back-link" [routerLink]="['/contents', slug()]"><svg daIcon="arrowLeft"></svg>İçerik sayfasına dön</a>
       <div class="page-head"><h1>{{ title() || slug() }}</h1></div>
       <section class="card view-main">
-        <da-player [slug]="slug()" [contentId]="contentId()" [title]="title() || slug()" />
+        <da-player [slug]="slug()" [contentId]="contentId()" [title]="title() || slug()" [type]="type()" />
       </section>
     </div>
   `,
@@ -28,11 +28,12 @@ export class PlayComponent implements OnInit {
   private readonly api = inject(ApiService);
   readonly contentId = signal<string | null>(null);
   readonly title = signal('');
+  readonly type = signal<string | null>(null);
 
   ngOnInit(): void {
     if (!this.slug()) return;
     this.api.get<SearchDoc>(`/search/contents/${encodeURIComponent(this.slug())}`).subscribe({
-      next: (d) => { this.contentId.set(d?.contentId ?? d?.id ?? null); this.title.set(d?.title ?? ''); },
+      next: (d) => { this.contentId.set(d?.contentId ?? d?.id ?? null); this.title.set(d?.title ?? ''); this.type.set(d?.type ?? null); },
     });
   }
 }

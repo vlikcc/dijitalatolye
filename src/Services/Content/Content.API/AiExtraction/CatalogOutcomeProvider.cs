@@ -10,7 +10,10 @@ public interface ICatalogOutcomeProvider
 {
     Task<IReadOnlyList<CatalogOutcomeDto>> GetAsync(string? subject, int? grade, int limit, CancellationToken ct);
 
-    /// <summary>Katalogdaki ders adları (LLM'in "subject" alanında seçebileceği değerler).</summary>
+    /// <summary>Dersin o sınıftaki TYMM tema/üniteleri ve konuları.</summary>
+    Task<IReadOnlyList<CatalogThemeDto>> GetThemesAsync(string subject, int grade, CancellationToken ct);
+
+    /// <summary>Katalogdaki temel ders adları (LLM'in "subject" alanında seçebileceği değerler).</summary>
     Task<IReadOnlyList<string>> GetSubjectNamesAsync(CancellationToken ct);
 }
 
@@ -49,6 +52,20 @@ public sealed class CatalogOutcomeProvider : ICatalogOutcomeProvider
         }
     }
 
+    public async Task<IReadOnlyList<CatalogThemeDto>> GetThemesAsync(string subject, int grade, CancellationToken ct)
+    {
+        var url = $"/catalog/themes?subject={Uri.EscapeDataString(subject)}&grade={grade}";
+        try
+        {
+            return await _http.GetFromJsonAsync<List<CatalogThemeDto>>(url, ct) ?? [];
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Catalog temaları alınamadı (url={Url}); boş liste ile devam.", url);
+            return [];
+        }
+    }
+
     public async Task<IReadOnlyList<string>> GetSubjectNamesAsync(CancellationToken ct)
     {
         if (_subjectCache is { } cached && DateTime.UtcNow - cached.FetchedAtUtc < SubjectCacheTtl)
@@ -56,7 +73,7 @@ public sealed class CatalogOutcomeProvider : ICatalogOutcomeProvider
         try
         {
             var items = await _http.GetFromJsonAsync<List<CatalogSubjectDto>>("/catalog/subjects", ct) ?? [];
-            var names = items.Select(s => s.Name).Where(n => !string.IsNullOrWhiteSpace(n))
+            var names = items.Where(s => s.Core).Select(s => s.Name).Where(n => !string.IsNullOrWhiteSpace(n))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (names.Count > 0)
                 _subjectCache = (DateTime.UtcNow, names);
@@ -69,5 +86,5 @@ public sealed class CatalogOutcomeProvider : ICatalogOutcomeProvider
         }
     }
 
-    private sealed record CatalogSubjectDto(string Name);
+    private sealed record CatalogSubjectDto(string Name, bool Core = true);
 }

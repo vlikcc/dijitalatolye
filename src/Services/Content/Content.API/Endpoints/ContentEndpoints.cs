@@ -583,25 +583,13 @@ public static class ContentEndpoints
             var aiFailed = false;
             try
             {
-                metadata = await extractor.ExtractAsync(BuildSampleText(sample), ct);
+                metadata = await extractor.ExtractAsync(BuildSampleText(sample), content.Type, ct);
             }
             catch (Exception ex)
             {
                 log.LogError(ex, "Metadata extract başarısız; manifest fallback.");
                 aiFailed = true;
-                metadata = new AiExtractedMetadataDto(
-                    Title: content.Title,
-                    Description: null,
-                    Subject: null,
-                    GradeLevel: null,
-                    DurationMinutes: null,
-                    Difficulty: null,
-                    OutcomeCodes: Array.Empty<string>(),
-                    Tags: Array.Empty<string>(),
-                    Confidence: 0.0,
-                    CandidateOutcomeCount: 0,
-                    RawDraftResponse: null,
-                    RawOutcomesResponse: null);
+                metadata = AiExtractedMetadataDto.Fallback(content.Title);
             }
 
             if (aiFailed)
@@ -706,25 +694,13 @@ public static class ContentEndpoints
             try
             {
                 var promptText = BuildSampleText(sample);
-                metadata = await extractor.ExtractAsync(promptText, ct);
+                metadata = await extractor.ExtractAsync(promptText, ContentType.DigitalContent, ct);
             }
             catch (Exception ex)
             {
                 log.LogError(ex, "AI extract başarısız; manifest fallback ile devam.");
                 aiFailed = true;
-                metadata = new AiExtractedMetadataDto(
-                    Title: validation.ManifestTitle,
-                    Description: null,
-                    Subject: null,
-                    GradeLevel: null,
-                    DurationMinutes: null,
-                    Difficulty: null,
-                    OutcomeCodes: Array.Empty<string>(),
-                    Tags: Array.Empty<string>(),
-                    Confidence: 0.0,
-                    CandidateOutcomeCount: 0,
-                    RawDraftResponse: null,
-                    RawOutcomesResponse: null);
+                metadata = AiExtractedMetadataDto.Fallback(validation.ManifestTitle);
             }
 
             if (aiFailed)
@@ -1033,7 +1009,7 @@ public static class ContentEndpoints
         values is null
             ? []
             : values
-                .Where(g => g is >= 1 and <= 12)
+                .Where(g => g is >= 0 and <= 12) // 0: okul öncesi
                 .Distinct()
                 .OrderBy(g => g)
                 .ToList();
@@ -1067,7 +1043,11 @@ public sealed record AiSuggestionInput(
     string? Difficulty,
     string[] OutcomeCodes,
     string[] Tags,
-    double Confidence);
+    double Confidence,
+    int[]? GradeLevels = null,
+    string? GameKind = null,
+    string? Theme = null,
+    string? Topic = null);
 
 public sealed record UpdateMetadataRequest(
     string? Title,

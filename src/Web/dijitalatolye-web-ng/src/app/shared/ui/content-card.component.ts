@@ -6,7 +6,7 @@ import { IconDirective } from './icon.directive';
 import { TypeIconComponent } from './type-icon.component';
 import { ToastService } from './toast.service';
 import { FavoritesService } from './favorites.service';
-import { coverUrl, gradeLabel, stageClass, stageOf, typeMeta } from './atolye';
+import { coverUrl, gradeTags, stageClass, stagesOf, typeMeta } from './atolye';
 
 /** Kartın ihtiyaç duyduğu alanlar (arama sonucu, içerik detayı ve benzerleri ortak). */
 export interface CardItem {
@@ -53,8 +53,8 @@ export interface CardItem {
           <span class="ccard-type-badge type-{{ meta().key }}"><da-type-icon [type]="meta().key" /><span>{{ meta().label }}</span></span>
         </div>
         <div class="tags">
-          @if (stage(); as s) { <span class="tag {{ stageCls() }}">{{ s }}</span> }
-          @if (grade(); as g) { <span class="tag tg-blue">{{ g }}</span> }
+          @for (s of stages(); track s) { <span class="tag {{ stageCls(s) }}">{{ s }}</span> }
+          @for (g of grades(); track g) { <span class="tag tg-blue">{{ g }}</span> }
           @if (subject(); as s) { <span class="tag tg-teal" [attr.title]="s">{{ s }}</span> }
         </div>
         @if (item().description) { <p class="clamp">{{ item().description }}</p> }
@@ -78,12 +78,10 @@ export class ContentCardComponent {
   readonly coverFailed = signal(false);
   readonly cover = computed(() => this.item().hasCover && !this.coverFailed() ? coverUrl(this.item().id) : this.meta().cover);
   readonly link = computed(() => ['/contents', this.item().slug || this.item().id]);
-  readonly stage = computed(() => stageOf(this.item().gradeLevels));
-  readonly stageCls = computed(() => stageClass(this.stage()));
-  readonly grade = computed(() => {
-    const g = this.item().gradeLevels;
-    return g?.length === 1 && g[0] > 0 ? gradeLabel(g[0]) : null;
-  });
+  /** Öğretmenin seçtiği kademe ve sınıfların hepsi gösterilir. */
+  readonly stages = computed(() => stagesOf(this.item().gradeLevels));
+  readonly grades = computed(() => gradeTags(this.item().type, this.item().gradeLevels));
+  readonly stageCls = stageClass;
   readonly subject = computed(() => this.item().subjects?.[0] ?? null);
 
   toggleFav(e: Event): void {

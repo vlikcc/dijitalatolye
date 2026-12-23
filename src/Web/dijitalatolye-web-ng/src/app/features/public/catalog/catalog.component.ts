@@ -11,7 +11,7 @@ import { ContentCardComponent } from '@shared/ui/content-card.component';
 import { PagerComponent, SelectFieldComponent, SelectOption } from '@shared/ui/form-bits.component';
 import { Facet, SearchDoc, searchAll, sortDocs, toCard } from '@shared/ui/search';
 import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
-import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, gradeLabel, stageOf } from '@shared/ui/atolye';
+import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, gradeLabel, stagesOf } from '@shared/ui/atolye';
 
 const PER_PAGE = 10;
 const PRESCHOOL = 'Okul Öncesi';
@@ -123,7 +123,7 @@ export class CatalogComponent implements OnInit {
     // Yalnızca ekranda görünen filtreler uygulanır (adreste kalmış başka türün ölçütü gizlice süzmesin).
     const on = new Set(this.defs().map((d) => d.k));
     const docs = this.docs()
-      .filter((d) => !st.kademe || stageOf(d.gradeLevels) === st.kademe)
+      .filter((d) => !st.kademe || stagesOf(d.gradeLevels).includes(st.kademe))
       .filter((d) => !on.has('tur') || !st.tur || d.gameKind === st.tur)
       .filter((d) => !on.has('tema') || !st.tema || d.theme === st.tema)
       .filter((d) => !on.has('konu') || !st.konu || d.topic === st.konu);

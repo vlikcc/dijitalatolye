@@ -13,7 +13,8 @@ interface ContentTrackMessage {
 }
 
 /**
- * Prototipteki Viewers.frame: izole iframe oynatıcı + tam ekran düğmesi (`.player`).
+ * Prototipteki Viewers.frame: izole iframe oynatıcı (`.player`).
+ * Oyunların kendi tam ekran düğmesi vardır; bizimki yalnızca diğer türlerde gösterilir.
  * Oynatma, ilerleme ve tamamlama olaylarını Analytics servisine iletir.
  */
 @Component({
@@ -28,8 +29,10 @@ interface ContentTrackMessage {
            sandbox'a allow-same-origin EKLENMEZ; aksi halde güvenilmeyen öğretmen HTML'i uygulamanın
            depolamasına erişebilirdi. allow-scripts ile içerik opaque origin'de çalışır;
            ilerleme bildirimi postMessage (da-sdk.js) ile yapılır. -->
-      <iframe #frame class="player-frame" [src]="src()" sandbox="allow-scripts" referrerpolicy="no-referrer" [title]="title() + ' oynatıcı'"></iframe>
-      <button type="button" class="icon-btn player-fs" aria-label="Tam ekran" (click)="fullscreen()"><svg daIcon="maximize"></svg></button>
+      <iframe #frame class="player-frame" [src]="src()" sandbox="allow-scripts" allow="fullscreen" referrerpolicy="no-referrer" [title]="title() + ' oynatıcı'"></iframe>
+      @if (type() && type() !== 'Game') {
+        <button type="button" class="icon-btn player-fs" aria-label="Tam ekran" (click)="fullscreen()"><svg daIcon="maximize"></svg></button>
+      }
     </div>
   `,
 })
@@ -37,6 +40,7 @@ export class PlayerComponent implements OnDestroy {
   readonly slug = input.required<string>();
   readonly contentId = input<string | null>(null);
   readonly title = input('');
+  readonly type = input<string | null | undefined>(null);
   /** false ise oynatma olayları gönderilmez (ör. editör önizlemesi). */
   readonly track = input(true);
 

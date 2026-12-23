@@ -11,7 +11,7 @@ import { ConfirmService } from '@shared/ui/confirm.service';
 import { ToastService } from '@shared/ui/toast.service';
 import { deleteConfirmText, statusBadge } from '@shared/ui/status';
 import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
-import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, stageClass, stageOf } from '@shared/ui/atolye';
+import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, gradeTags, stageClass, stagesOf } from '@shared/ui/atolye';
 import { DraftCoverService } from '@shared/ui/draft-cover.service';
 
 interface ContentItem {
@@ -96,8 +96,8 @@ function toOptions(values: string[]): SelectOption[] { return values.map((v) => 
               <h3><a [routerLink]="viewLink(c)">{{ c.title }}</a></h3>
               <div class="ccard-type-row"><span class="ccard-type-badge type-{{ meta().key }}"><da-type-icon [type]="meta().key" /><span>{{ meta().label }}</span></span></div>
               <div class="tags">
-                @if (stage(c); as s) { <span class="tag {{ stageCls(s) }}">{{ s }}</span> }
-                @if (c.gradeLevels?.length === 1 && c.gradeLevels![0] > 0) { <span class="tag tg-blue">{{ gradeLabel(c.gradeLevels![0]) }}</span> }
+                @for (s of stagesOf(c.gradeLevels); track s) { <span class="tag {{ stageCls(s) }}">{{ s }}</span> }
+                @for (g of gradeTags(c.type, c.gradeLevels); track g) { <span class="tag tg-blue">{{ g }}</span> }
                 @if (c.subjects?.[0]; as s) { <span class="tag tg-teal">{{ s }}</span> }
               </div>
               @if (c.status === 'AutoRejected' && c.autoRejectReason) { <p class="clamp">{{ c.autoRejectReason }}</p> }
@@ -141,6 +141,8 @@ export class MyContentsComponent implements OnInit {
   /** Yayına alınmamış içeriklerin paketteki kapağı (içerik id → imzalı URL). */
   readonly draftCoverUrls = signal<ReadonlyMap<string, string>>(new Map());
   readonly stageCls = stageClass;
+  readonly stagesOf = stagesOf;
+  readonly gradeTags = gradeTags;
   readonly stageOptions: SelectOption[] = STAGES.map((s) => ({ value: s, label: s }));
 
   readonly kindOptions = toOptions(GAME_KINDS);
@@ -168,7 +170,7 @@ export class MyContentsComponent implements OnInit {
   /** Seçili sınıf/kademede okutulan dersler + öğretmenin kendi içeriklerindeki dersler. */
   readonly subjectOptions = computed<SelectOption[]>(() => {
     const own = this.items()
-      .filter((c) => c.type === this.tab() && (!this.kademe() || stageOf(c.gradeLevels) === this.kademe()))
+      .filter((c) => c.type === this.tab() && (!this.kademe() || stagesOf(c.gradeLevels).includes(this.kademe())))
       .filter((c) => !this.sinif() || (c.gradeLevels ?? []).includes(Number(this.sinif())))
       .flatMap((c) => c.subjects ?? []);
     const grades = this.filterGrades();
@@ -185,7 +187,7 @@ export class MyContentsComponent implements OnInit {
     const [k, g, d] = [this.kademe(), this.sinif(), this.ders()];
     return this.items()
       .filter((c) => c.type === this.tab())
-      .filter((c) => !k || stageOf(c.gradeLevels) === k)
+      .filter((c) => !k || stagesOf(c.gradeLevels).includes(k))
       .filter((c) => !g || (c.gradeLevels ?? []).includes(Number(g)))
       .filter((c) => !d || (c.subjects ?? []).includes(d))
       .filter((c) => !this.tema() || c.theme === this.tema())
@@ -222,7 +224,6 @@ export class MyContentsComponent implements OnInit {
     for (const k of chain.slice(chain.indexOf(key) + 1)) this[k].set('');
   }
 
-  stage(c: ContentItem): string | null { return stageOf(c.gradeLevels); }
   badge(c: ContentItem): { label: string; cls: string } { return statusBadge(c.status); }
 
   /** Yayındaki içerik herkese açık sayfada, diğerleri öğretmen detayında açılır. */

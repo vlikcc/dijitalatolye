@@ -53,19 +53,34 @@ export function typeMeta(type?: ContentType | string | null): TypeMeta {
 /** Kademeler ve kademeye göre sınıf seviyeleri (prototipteki STAGES / STAGE_GRADES). */
 export const STAGES = ['Okul Öncesi', 'İlkokul', 'Ortaokul', 'Lise'];
 export const STAGE_GRADES: Record<string, number[]> = {
+  'Okul Öncesi': [0],
   'İlkokul': [1, 2, 3, 4],
   'Ortaokul': [5, 6, 7, 8],
   'Lise': [9, 10, 11, 12],
 };
 
-/** Sınıf seviyesinden kademe adı (0 = okul öncesi). */
-export function stageOf(gradeLevels?: number[] | null): string | null {
-  if (!gradeLevels?.length) return null;
-  const g = Math.min(...gradeLevels);
-  if (g <= 0) return 'Okul Öncesi';
-  if (g <= 4) return 'İlkokul';
-  if (g <= 8) return 'Ortaokul';
-  return 'Lise';
+/** Seçili sınıfların kademeleri, sırayla (0 = okul öncesi). */
+export function stagesOf(gradeLevels?: number[] | null): string[] {
+  return STAGES.filter((s) => STAGE_GRADES[s].some((g) => gradeLevels?.includes(g)));
+}
+
+/** Kademeyi aç/kapat: açıksa sınıflarının tümü çıkar, kapalıysa tümü eklenir. */
+export function toggleStage(gradeLevels: number[], stage: string): number[] {
+  const own = STAGE_GRADES[stage];
+  const rest = gradeLevels.filter((g) => !own.includes(g));
+  return rest.length < gradeLevels.length ? rest : [...rest, ...own].sort((a, b) => a - b);
+}
+
+/**
+ * Kartta gösterilecek sınıf etiketleri: seçilen sınıfların hepsi. Oyun ve e-kitapta kademe seçilir;
+ * kademenin tamamı seçiliyse kademe etiketi yeterlidir. Okul öncesinin ayrıca sınıfı yoktur.
+ */
+export function gradeTags(type: string | null | undefined, gradeLevels?: number[] | null): string[] {
+  const all = gradeLevels ?? [];
+  return stagesOf(all)
+    .filter((s) => type === 'DigitalContent' || !STAGE_GRADES[s].every((g) => all.includes(g)))
+    .flatMap((s) => STAGE_GRADES[s].filter((g) => g > 0 && all.includes(g)))
+    .map(gradeLabel);
 }
 
 /** Kademe etiketinin renk sınıfı (prototipteki UI.tags ile aynı eşleme). */

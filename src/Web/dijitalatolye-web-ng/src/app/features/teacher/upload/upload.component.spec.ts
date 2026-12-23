@@ -33,16 +33,25 @@ describe('UploadComponent (Guard-önce upload)', () => {
     metadata: {
       title: 'Doğal Sayılar',
       description: 'Basamak değeri etkinliği',
+      gradeLevels: [5],
+      gameKind: null,
       subject: 'Matematik',
-      gradeLevel: 5,
-      durationMinutes: 25,
-      difficulty: 'Easy',
+      theme: 'GEOMETRİK ŞEKİLLER',
+      topic: 'Açılar',
       outcomeCodes: ['M.5.1.1.1'],
-      tags: ['matematik', 'doğal sayılar'],
       confidence: 0.82,
       candidateOutcomeCount: 2,
       rawDraftResponse: null,
       rawOutcomesResponse: null,
+    },
+  };
+
+  /** Oyunda sunucu yalnızca kademe ve oyun türü önerir. */
+  const gameMetadata: MetadataExtractResponse = {
+    ...sampleMetadata,
+    metadata: {
+      ...sampleMetadata.metadata, gradeLevels: [1, 2, 3, 4], gameKind: null,
+      subject: null, theme: null, topic: null, outcomeCodes: [], candidateOutcomeCount: 0,
     },
   };
 
@@ -243,7 +252,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
     tick();
     http.expectOne('/api/contents/content-123/processing-status').flush(guardClean);
     tick();
-    http.expectOne('/api/contents/content-123/metadata-extract').flush(sampleMetadata);
+    http.expectOne('/api/contents/content-123/metadata-extract').flush(gameMetadata);
     tick();
 
     const router = TestBed.inject(Router);
@@ -254,6 +263,13 @@ describe('UploadComponent (Guard-önce upload)', () => {
     expect(component.submitError()).toContain('Oyun türünü');
 
     fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).querySelector('form')!.textContent!;
+    for (const other of ['Dersler', 'Kazanımlar', 'Tema / Ünite', 'Zorluk', 'Etiketler', 'Tahmini Süre']) expect(text).not.toContain(other);
+    http.expectNone((q) => q.url.includes('/catalog/outcomes'));
+    const stages = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('#up-stages button'));
+    expect(stages.map((x) => [x.textContent!.trim(), x.getAttribute('aria-pressed')])).toEqual(
+      [['Okul Öncesi', 'false'], ['İlkokul', 'true'], ['Ortaokul', 'false'], ['Lise', 'false']]);
+    stages[2].click();
     const kinds = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('#up-game-kind button'));
     expect(kinds.map((b) => b.textContent!.trim())).toEqual(['Eğitimsel', 'Strateji']);
     kinds[1].click();
@@ -262,7 +278,9 @@ describe('UploadComponent (Guard-önce upload)', () => {
     const meta = http.expectOne('/api/contents/content-123/metadata');
     expect(meta.request.method).toBe('PUT');
     expect(meta.request.body.gameKind).toBe('Strateji');
-    expect(meta.request.body.tags).toEqual(['matematik', 'doğal sayılar']);
+    expect(meta.request.body.gradeLevels).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(meta.request.body.subjects).toEqual([]);
+    expect(meta.request.body.outcomeCodes).toEqual([]);
     meta.flush(null);
     tick();
 
@@ -290,6 +308,9 @@ describe('UploadComponent (Guard-önce upload)', () => {
     units.flush([{ name: 'GEOMETRİK ŞEKİLLER', topics: ['Açılar'] }, { name: 'VERİDEN OLASILIĞA', topics: [] }]);
     fixture.detectChanges();
 
+    expect(component.currentTheme()).toBe('GEOMETRİK ŞEKİLLER');
+    expect(component.badgeLabel('theme')).toBe('AI Önerisi');
+    component.theme.set('');
     component.onSubmit();
     expect(component.submitError()).toContain('Tema');
 
@@ -426,6 +447,7 @@ describe('UploadComponent (Guard-önce upload)', () => {
   });
 
   it('ders ve sınıf seçilince katalog kazanımları yüklenir', fakeAsync(() => {
+    component.selectedType.set('DigitalContent');
     const f = new File(['z'], 'b.zip');
     (component as any).handleFile(f);
     flushChunkedUpload();

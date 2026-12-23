@@ -186,7 +186,7 @@ public sealed class ModerationPipeline
     {
         var sb = new StringBuilder();
         sb.Append("İçerik başlık: ").AppendLine(s.Title);
-        sb.Append("Sınıf seviyeleri: ").AppendLine(s.GradeLevels.Count > 0 ? string.Join(", ", s.GradeLevels) : "?");
+        sb.Append("Sınıf seviyeleri: ").AppendLine(s.GradeLevels.Count > 0 ? string.Join(", ", s.GradeLevels.Select(g => g == 0 ? "okul öncesi" : $"{g}")) : "?");
         sb.Append("Dersler: ").AppendLine(s.Subjects.Count > 0 ? string.Join(", ", s.Subjects) : "?");
         sb.Append("Hedeflenen kazanımlar: ").AppendLine(string.Join(", ", s.OutcomeCodes));
         sb.AppendLine();

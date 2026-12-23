@@ -14,9 +14,9 @@ import { AccountSideComponent } from '@layouts/shell/account-side.component';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { ToastService } from '@shared/ui/toast.service';
 import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
-import { GAME_KINDS, TYPE_META } from '@shared/ui/atolye';
+import { GAME_KINDS, STAGES, TYPE_META, stagesOf, toggleStage } from '@shared/ui/atolye';
 
-type AiField = 'title' | 'description' | 'subjects' | 'gradeLevels' | 'durationMinutes' | 'difficulty' | 'tags' | 'outcomeCodes';
+type AiField = 'title' | 'description' | 'gradeLevels' | 'gameKind' | 'subjects' | 'theme' | 'topic' | 'outcomeCodes';
 
 /** Bayt → "12,3 MB" (yükleme ilerlemesi için). */
 function formatMb(bytes: number): string {
@@ -54,7 +54,7 @@ const TIPS: Record<ContentType, string[]> = {
     `Kitap dosyalarını tek bir ZIP (en fazla ${MAX_ZIP_MB} MB) veya HTML (en fazla ${MAX_HTML_MB} MB) olarak yükleyin.`,
     'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
     'Kısa ve merak uyandıran bir açıklama yazın.',
-    'Ders ve sınıf seçimi kitabın doğru okurlara ulaşmasını sağlar.',
+    'Kademe seçimi kitabın doğru okurlara ulaşmasını sağlar.',
     'Yalnızca size ait içerikleri paylaşın.',
   ],
   DigitalContent: [
@@ -65,6 +65,12 @@ const TIPS: Record<ContentType, string[]> = {
     'Kapak, ZIP içindeki kapak.png (veya kapak.jpg) dosyasından otomatik alınır; ayrıca yüklenmez.',
     'Yalnızca size ait içerikleri paylaşın.',
   ],
+};
+/** Türe göre yapay zekânın önerdiği alanlar. */
+const AI_FIELDS: Record<ContentType, string> = {
+  Game: 'başlık, açıklama, kademe ve oyun türü',
+  EBook: 'başlık, açıklama ve kademe',
+  DigitalContent: 'başlık, açıklama, sınıf, ders, tema/ünite, konu ve kazanımlar',
 };
 const SAVE_LABELS: Record<ContentType, string> = { Game: 'Oyunu Kaydet', EBook: 'E-Kitabı Kaydet', DigitalContent: 'Ders İçeriğini Kaydet' };
 const ADD_IMAGES: Array<{ type: ContentType; img: string; label: string }> = [
@@ -103,7 +109,7 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
           <div class="stack">
             @if (phase() !== 'form') {
               <section class="card pad step"><h2><span class="num">1</span>İçerik Dosyası</h2>
-                <p class="muted">İçerik dosyasını ZIP (veya tek HTML) olarak yükleyin. Tüm medya dosyaları aynı ZIP içinde olmalıdır. Kapak, ZIP içindeki <b>kapak.png</b> (veya kapak.jpg) dosyasından otomatik alınır. Yükleme sonrası güvenlik taraması yapılır ve başlık, ders, sınıf, kazanım gibi bilgiler yapay zekâ tarafından önerilir.</p>
+                <p class="muted">İçerik dosyasını ZIP (veya tek HTML) olarak yükleyin. Tüm medya dosyaları aynı ZIP içinde olmalıdır. Kapak, ZIP içindeki <b>kapak.png</b> (veya kapak.jpg) dosyasından otomatik alınır. Yükleme sonrası güvenlik taraması yapılır ve {{ aiFieldsText() }} yapay zekâ tarafından önerilir.</p>
                 <label class="drop" [class.over]="dragOver()"
                   (dragenter)="$event.preventDefault(); dragOver.set(true)" (dragover)="$event.preventDefault(); dragOver.set(true)"
                   (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
@@ -153,83 +159,92 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
               @if (submitError()) { <p class="form-error" role="alert">{{ submitError() }}</p> }
 
               <section class="card pad step"><h2><span class="num">1</span>Sınıflandırma Bilgileri</h2><p class="muted">İçeriğinizi en iyi tanımlayan bilgileri seçin.</p>
-                @if (selectedType() === 'Game') {
-                  <div class="fld" id="up-game-kind"><span>Oyun Türü <b class="req">*</b></span>
+                @if (isLesson()) {
+                  <div class="fld"><span>Sınıf <b class="req">*</b> <small>(birden fazla seçebilirsiniz)</small> @if (badgeLabel('gradeLevels'); as b) { <span [class]="badgeClass('gradeLevels')">{{ b }}</span> }</span>
                     <div class="tags">
-                      @for (k of gameKinds; track k) {
-                        <button type="button" class="tag" [class.tg-purple]="gameKind() === k" [class.tg-gray]="gameKind() !== k"
-                          [attr.aria-pressed]="gameKind() === k" (click)="gameKind.set(k)">{{ k }}</button>
+                      @for (g of grades; track g) {
+                        <button type="button" class="tag" [class.tg-blue]="selectedGradeLevels().includes(g)" [class.tg-gray]="!selectedGradeLevels().includes(g)"
+                          [attr.aria-pressed]="selectedGradeLevels().includes(g)" (click)="toggleGradeLevel(g); markManual('gradeLevels')">{{ g }}. Sınıf</button>
                       }
                     </div>
                   </div>
-                }
-                <div class="fld"><span>Dersler <b class="req">*</b> @if (badgeLabel('subjects'); as b) { <span [class]="badgeClass('subjects')">{{ b }}</span> }</span>
-                  @if (selectedGradeLevels().length === 0 && catalogSubjects().length > 12) {
-                    <p class="hint">Sınıf seviyesi seçtiğinizde yalnızca o sınıflarda okutulan dersler listelenir.</p>
-                  }
-                  <div class="tags">
-                    @for (s of visibleSubjects(); track s) {
-                      <button type="button" class="tag" [class.tg-purple]="selectedSubjects().includes(s)" [class.tg-gray]="!selectedSubjects().includes(s)"
-                        [attr.aria-pressed]="selectedSubjects().includes(s)" (click)="toggleSubject(s); markManual('subjects')">{{ s }}</button>
+                  <div class="fld"><span>Dersler <b class="req">*</b> @if (badgeLabel('subjects'); as b) { <span [class]="badgeClass('subjects')">{{ b }}</span> }</span>
+                    @if (selectedGradeLevels().length === 0 && catalogSubjects().length > 12) {
+                      <p class="hint">Sınıf seviyesi seçtiğinizde yalnızca o sınıflarda okutulan dersler listelenir.</p>
                     }
+                    <div class="tags">
+                      @for (s of visibleSubjects(); track s) {
+                        <button type="button" class="tag" [class.tg-purple]="selectedSubjects().includes(s)" [class.tg-gray]="!selectedSubjects().includes(s)"
+                          [attr.aria-pressed]="selectedSubjects().includes(s)" (click)="toggleSubject(s); markManual('subjects')">{{ s }}</button>
+                      }
+                    </div>
                   </div>
-                </div>
-                <div class="fld"><span>Sınıf Seviyeleri @if (badgeLabel('gradeLevels'); as b) { <span [class]="badgeClass('gradeLevels')">{{ b }}</span> }</span>
-                  <div class="tags">
-                    @for (g of grades; track g) {
-                      <button type="button" class="tag" [class.tg-blue]="selectedGradeLevels().includes(g)" [class.tg-gray]="!selectedGradeLevels().includes(g)"
-                        [attr.aria-pressed]="selectedGradeLevels().includes(g)" (click)="toggleGradeLevel(g); markManual('gradeLevels')">{{ g }}. Sınıf</button>
-                    }
-                  </div>
-                </div>
-                @if (selectedType() === 'DigitalContent') {
                   <div class="two">
-                    <label class="fld"><span>Tema / Ünite <b class="req">*</b></span>
-                      <select id="up-theme" [disabled]="!themes().length" (change)="theme.set($any($event.target).value); topic.set('')">
+                    <label class="fld"><span>Tema / Ünite <b class="req">*</b> @if (badgeLabel('theme'); as b) { <span [class]="badgeClass('theme')">{{ b }}</span> }</span>
+                      <select id="up-theme" [disabled]="!themes().length" (change)="theme.set($any($event.target).value); topic.set(''); markManual('theme'); markManual('topic')">
                         <option value="">{{ themes().length ? 'Seçiniz' : 'Önce ders ve sınıf seçin' }}</option>
                         @for (t of themes(); track t.name) { <option [value]="t.name" [selected]="t.name === currentTheme()">{{ t.name }}</option> }
                       </select></label>
-                    <label class="fld"><span>Konu (isteğe bağlı)</span>
-                      <select id="up-topic" [disabled]="!topics().length" (change)="topic.set($any($event.target).value)">
+                    <label class="fld"><span>Konu (isteğe bağlı) @if (badgeLabel('topic'); as b) { <span [class]="badgeClass('topic')">{{ b }}</span> }</span>
+                      <select id="up-topic" [disabled]="!topics().length" (change)="topic.set($any($event.target).value); markManual('topic')">
                         <option value="">{{ topics().length ? 'Seçiniz' : currentTheme() ? 'Bu tema için konu listesi yok' : 'Önce tema / ünite seçin' }}</option>
                         @for (t of topics(); track t) { <option [value]="t" [selected]="t === topic()">{{ t }}</option> }
                       </select></label>
                   </div>
-                }
-                <div class="fld"><span>Kazanımlar (MEB) @if (selectedType() === 'DigitalContent') { <b class="req">*</b> } @if (badgeLabel('outcomeCodes'); as b) { <span [class]="badgeClass('outcomeCodes')">{{ b }}</span> }</span>
-                  @if (outcomeCodes().length === 0) {
-                    <p class="hint">Henüz kazanım seçilmedi. Aşağıdaki listeden ekleyebilirsiniz.</p>
-                  } @else {
-                    <div class="tags">
-                      @for (code of outcomeCodes(); track code) {
-                        <span class="tag" [class.tg-violet]="isAiSuggestedOutcome(code)" [class.tg-gray]="!isAiSuggestedOutcome(code)" [attr.title]="descOf(code) || null">
-                          @if (isAiSuggestedOutcome(code)) { AI · }{{ code }}
-                          <button type="button" class="link-btn" aria-label="Kaldır" (click)="removeOutcome(code)"><svg daIcon="x"></svg></button>
-                        </span>
-                      }
-                    </div>
-                  }
-                  @if (!canBrowseOutcomes()) {
-                    <p class="hint">Katalog listesi için önce ders ve sınıf seçin.</p>
-                  } @else {
-                    <button type="button" class="btn btn-soft btn-sm" (click)="toggleOutcomeCatalog()">
-                      <svg [daIcon]="outcomeCatalogExpanded() ? 'chevronDown' : 'chevronRight'"></svg>{{ outcomeCatalogTitle() }}
-                      <small>({{ outcomesLoading() ? 'yükleniyor' : selectedCatalogCount() + '/' + catalogOutcomes().length + ' seçili' }})</small>
-                    </button>
-                    @if (outcomeCatalogExpanded()) {
-                      <div class="outcome-list">
-                        @if (outcomesLoading()) { <p class="hint">Kazanımlar yükleniyor…</p> }
-                        @else if (catalogOutcomes().length === 0) { <p class="hint">Bu ders ve sınıf için kazanım bulunamadı.</p> }
-                        @else {
-                          @for (o of catalogOutcomes(); track o.code) {
-                            <label class="check"><input type="checkbox" [checked]="isOutcomeSelected(o.code)" (change)="toggleOutcome(o)" />
-                              <span><b>{{ o.code }}</b> — {{ o.description }}</span></label>
-                          }
+                  <div class="fld"><span>Kazanımlar (MEB) <b class="req">*</b> @if (badgeLabel('outcomeCodes'); as b) { <span [class]="badgeClass('outcomeCodes')">{{ b }}</span> }</span>
+                    @if (outcomeCodes().length === 0) {
+                      <p class="hint">Henüz kazanım seçilmedi. Aşağıdaki listeden ekleyebilirsiniz.</p>
+                    } @else {
+                      <div class="tags">
+                        @for (code of outcomeCodes(); track code) {
+                          <span class="tag" [class.tg-violet]="isAiSuggestedOutcome(code)" [class.tg-gray]="!isAiSuggestedOutcome(code)" [attr.title]="descOf(code) || null">
+                            @if (isAiSuggestedOutcome(code)) { AI · }{{ code }}
+                            <button type="button" class="link-btn" aria-label="Kaldır" (click)="removeOutcome(code)"><svg daIcon="x"></svg></button>
+                          </span>
                         }
                       </div>
                     }
-                  }
-                </div>
+                    @if (!canBrowseOutcomes()) {
+                      <p class="hint">Katalog listesi için önce ders ve sınıf seçin.</p>
+                    } @else {
+                      <button type="button" class="btn btn-soft btn-sm" (click)="toggleOutcomeCatalog()">
+                        <svg [daIcon]="outcomeCatalogExpanded() ? 'chevronDown' : 'chevronRight'"></svg>{{ outcomeCatalogTitle() }}
+                        <small>({{ outcomesLoading() ? 'yükleniyor' : selectedCatalogCount() + '/' + catalogOutcomes().length + ' seçili' }})</small>
+                      </button>
+                      @if (outcomeCatalogExpanded()) {
+                        <div class="outcome-list">
+                          @if (outcomesLoading()) { <p class="hint">Kazanımlar yükleniyor…</p> }
+                          @else if (catalogOutcomes().length === 0) { <p class="hint">Bu ders ve sınıf için kazanım bulunamadı.</p> }
+                          @else {
+                            @for (o of catalogOutcomes(); track o.code) {
+                              <label class="check"><input type="checkbox" [checked]="isOutcomeSelected(o.code)" (change)="toggleOutcome(o)" />
+                                <span><b>{{ o.code }}</b> — {{ o.description }}</span></label>
+                            }
+                          }
+                        </div>
+                      }
+                    }
+                  </div>
+                } @else {
+                  <div class="fld" id="up-stages"><span>Kademe <b class="req">*</b> <small>(birden fazla seçebilirsiniz)</small> @if (badgeLabel('gradeLevels'); as b) { <span [class]="badgeClass('gradeLevels')">{{ b }}</span> }</span>
+                    <div class="tags">
+                      @for (s of stages; track s) {
+                        <button type="button" class="tag" [class.tg-blue]="selectedStages().includes(s)" [class.tg-gray]="!selectedStages().includes(s)"
+                          [attr.aria-pressed]="selectedStages().includes(s)" (click)="toggleStage(s)">{{ s }}</button>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (selectedType() === 'Game') {
+                  <div class="fld" id="up-game-kind"><span>Oyun Türü <b class="req">*</b> @if (badgeLabel('gameKind'); as b) { <span [class]="badgeClass('gameKind')">{{ b }}</span> }</span>
+                    <div class="tags">
+                      @for (k of gameKinds; track k) {
+                        <button type="button" class="tag" [class.tg-purple]="gameKind() === k" [class.tg-gray]="gameKind() !== k"
+                          [attr.aria-pressed]="gameKind() === k" (click)="gameKind.set(k); markManual('gameKind')">{{ k }}</button>
+                      }
+                    </div>
+                  </div>
+                }
               </section>
 
               <section class="card pad step"><h2><span class="num">2</span>Temel Bilgiler</h2><p class="muted">İçeriğiniz hakkında genel bilgileri girin.</p>
@@ -238,21 +253,6 @@ const KEY_TO_TYPE: Record<string, ContentType> = { game: 'Game', ebook: 'EBook',
                     <input formControlName="title" maxlength="120" placeholder="Örn. Uzay Macerası" (input)="markManual('title')" /></label>
                   <label class="fld"><span>Açıklama @if (badgeLabel('description'); as b) { <span [class]="badgeClass('description')">{{ b }}</span> }</span>
                     <textarea formControlName="description" rows="3" placeholder="İçeriğiniz hakkında kısa bilgi verin." (input)="markManual('description')"></textarea></label>
-                  <div class="two">
-                    <label class="fld"><span>Tahmini Süre (dk) @if (badgeLabel('durationMinutes'); as b) { <span [class]="badgeClass('durationMinutes')">{{ b }}</span> }</span>
-                      <input type="number" min="1" max="120" formControlName="durationMinutes" (input)="markManual('durationMinutes')" /></label>
-                    <label class="fld"><span>Zorluk @if (badgeLabel('difficulty'); as b) { <span [class]="badgeClass('difficulty')">{{ b }}</span> }</span>
-                      <select formControlName="difficulty" (change)="markManual('difficulty')"><option value="Easy">Kolay</option><option value="Medium">Orta</option><option value="Hard">Zor</option></select></label>
-                  </div>
-                  <label class="fld"><span>Etiketler @if (badgeLabel('tags'); as b) { <span [class]="badgeClass('tags')">{{ b }}</span> }</span>
-                    <input #tagInput placeholder="Etiket yazıp Enter'a basın…" (keydown)="onTagKey($event, tagInput)" /></label>
-                  @if (tags().length) {
-                    <div class="tags">
-                      @for (t of tags(); track t) {
-                        <span class="tag tg-teal">{{ t }} <button type="button" class="link-btn" [attr.aria-label]="t + ' etiketini kaldır'" (click)="removeTag(t)"><svg daIcon="x"></svg></button></span>
-                      }
-                    </div>
-                  }
                 </div></div>
               </section>
             }
@@ -299,6 +299,10 @@ export class UploadComponent {
   readonly typeKey = computed(() => TYPE_META[this.selectedType()].key);
   readonly typeLabel = computed(() => TYPE_META[this.selectedType()].label);
   readonly saveLabel = computed(() => SAVE_LABELS[this.selectedType()]);
+  readonly aiFieldsText = computed(() => AI_FIELDS[this.selectedType()]);
+  readonly isLesson = computed(() => this.selectedType() === 'DigitalContent');
+  readonly stages = STAGES;
+  readonly selectedStages = computed(() => stagesOf(this.selectedGradeLevels()));
   readonly tips = computed(() => TIPS[this.selectedType()]);
   readonly dragOver = signal(false);
   readonly extraction = signal<AiExtractResponse | null>(null);
@@ -348,18 +352,15 @@ export class UploadComponent {
   readonly form = this.fb.group({
     title: ['', Validators.required],
     description: [''],
-    durationMinutes: [null as number | null],
-    difficulty: ['Medium'],
   });
 
-  readonly tags = signal<string[]>([]);
   readonly gameKinds = GAME_KINDS;
   readonly gameKind = signal('');
   readonly theme = signal('');
   readonly topic = signal('');
   /** Seçili ders ve sınıfların TYMM tema/üniteleri. */
   readonly themes = this.curriculum.themesFor(computed(() => {
-    const ready = this.phase() === 'form' && this.selectedType() === 'DigitalContent' && this.selectedGradeLevels().length > 0;
+    const ready = this.phase() === 'form' && this.isLesson() && this.selectedGradeLevels().length > 0;
     return { subjects: ready ? this.selectedSubjects() : [], grades: this.selectedGradeLevels() };
   }));
   /** Ders/sınıf değişince listede kalmayan tema seçimi geçersiz olur. */
@@ -435,8 +436,14 @@ export class UploadComponent {
     this.onSubjectOrGradeChange();
   }
 
+  /** Oyun ve e-kitapta sınıf yerine kademe seçilir. */
+  toggleStage(stage: string): void {
+    this.selectedGradeLevels.set(toggleStage(this.selectedGradeLevels(), stage));
+    this.markManual('gradeLevels');
+  }
+
   private refreshCatalogOutcomes(): void {
-    const subjects = this.selectedSubjects();
+    const subjects = this.isLesson() ? this.selectedSubjects() : [];
     const grades = this.selectedGradeLevels();
     if (!subjects.length || !grades.length) {
       this.catalogOutcomes.set([]);
@@ -557,12 +564,12 @@ export class UploadComponent {
           metadata: {
             title: null,
             description: null,
+            gradeLevels: [],
+            gameKind: null,
             subject: null,
-            gradeLevel: null,
-            durationMinutes: null,
-            difficulty: null,
+            theme: null,
+            topic: null,
             outcomeCodes: [],
-            tags: [],
             confidence: 0,
             candidateOutcomeCount: 0,
           },
@@ -680,25 +687,23 @@ export class UploadComponent {
     const m = resp.metadata;
     const filled = new Set<AiField>();
 
-    this.form.patchValue({
-      title: m.title ?? '',
-      description: m.description ?? '',
-      durationMinutes: m.durationMinutes ?? null,
-      difficulty: m.difficulty ?? 'Medium',
-    });
+    // Sunucu yalnızca içerik türünün kendi alanlarını önerir; diğerleri boş gelir.
+    this.form.patchValue({ title: m.title ?? '', description: m.description ?? '' });
+    this.selectedGradeLevels.set([...(m.gradeLevels ?? [])]);
+    this.gameKind.set(m.gameKind ?? '');
     this.selectedSubjects.set(m.subject ? [m.subject] : []);
-    this.selectedGradeLevels.set(m.gradeLevel != null ? [m.gradeLevel] : []);
-    if (m.title) filled.add('title');
-    if (m.description) filled.add('description');
-    if (m.subject) filled.add('subjects');
-    if (m.gradeLevel != null) filled.add('gradeLevels');
-    if (m.durationMinutes) filled.add('durationMinutes');
-    if (m.difficulty) filled.add('difficulty');
-    this.tags.set([...m.tags]);
+    this.theme.set(m.theme ?? '');
+    this.topic.set(m.topic ?? '');
     this.outcomeCodes.set([...m.outcomeCodes]);
     this.aiOutcomeCodes.set(new Set(m.outcomeCodes));
     if (m.outcomeCodes.length > 0) this.resolveOutcomeDescriptions();
-    if (m.tags.length > 0) filled.add('tags');
+    if (m.title) filled.add('title');
+    if (m.description) filled.add('description');
+    if (m.gradeLevels?.length) filled.add('gradeLevels');
+    if (m.gameKind) filled.add('gameKind');
+    if (m.subject) filled.add('subjects');
+    if (m.theme) filled.add('theme');
+    if (m.topic) filled.add('topic');
     if (m.outcomeCodes.length > 0) filled.add('outcomeCodes');
 
     this.aiFilled.set(filled);
@@ -723,27 +728,6 @@ export class UploadComponent {
     return '';
   }
 
-  // ---- Tags ----
-  /** Enter veya virgül etiketi ekler. */
-  onTagKey(e: KeyboardEvent, input: HTMLInputElement): void {
-    if (e.key !== 'Enter' && e.key !== ',') return;
-    e.preventDefault();
-    this.addTagText(input);
-  }
-
-  addTagText(input: HTMLInputElement): void {
-    const v = (input.value || '').trim().toLocaleLowerCase('tr');
-    if (v && !this.tags().includes(v)) {
-      this.tags.set([...this.tags(), v]);
-      this.markManual('tags');
-    }
-    input.value = '';
-  }
-  removeTag(t: string): void {
-    this.tags.set(this.tags().filter((x) => x !== t));
-    this.markManual('tags');
-  }
-
   // ---- Outcomes ----
   removeOutcome(code: string): void {
     this.outcomeCodes.set(this.outcomeCodes().filter((x) => x !== code));
@@ -753,19 +737,23 @@ export class UploadComponent {
   // ---- Submit ----
   onSubmit(): void {
     if (this.form.invalid || !this.extraction() || !this.draftContentId()) return;
+    if (this.selectedGradeLevels().length === 0) {
+      this.submitError.set(this.isLesson() ? 'En az bir sınıf seçmelisiniz.' : 'En az bir kademe seçmelisiniz.');
+      return;
+    }
     if (this.selectedType() === 'Game' && !this.gameKind()) {
       this.submitError.set('Oyun türünü seçmelisiniz (Eğitimsel veya Strateji).');
       return;
     }
-    if (this.selectedSubjects().length === 0) {
+    if (this.isLesson() && this.selectedSubjects().length === 0) {
       this.submitError.set('En az bir ders seçmelisiniz.');
       return;
     }
-    if (this.selectedType() === 'DigitalContent' && this.outcomeCodes().length === 0) {
-      this.submitError.set('Dijital içerik için en az bir kazanım seçilmelidir.');
+    if (this.isLesson() && this.outcomeCodes().length === 0) {
+      this.submitError.set('Ders içeriği için en az bir kazanım seçilmelidir.');
       return;
     }
-    if (this.selectedType() === 'DigitalContent' && this.themes().length > 0 && !this.currentTheme()) {
+    if (this.isLesson() && this.themes().length > 0 && !this.currentTheme()) {
       this.submitError.set('Tema / ünite seçmelisiniz.');
       return;
     }
@@ -783,19 +771,18 @@ export class UploadComponent {
       subjects: this.selectedSubjects(),
       gradeLevels: this.selectedGradeLevels(),
       outcomeCodes: this.outcomeCodes(),
-      tags: this.tags(),
+      tags: [],
       gameKind: this.gameKind(),
       theme: this.currentTheme(),
       topic: this.topics().includes(this.topic()) ? this.topic() : '',
-      durationMinutes: v.durationMinutes ?? null,
-      difficulty: v.difficulty ?? null,
       aiSuggestion: {
+        gradeLevels: m.gradeLevels ?? [],
+        gameKind: m.gameKind,
         subject: m.subject,
-        gradeLevel: m.gradeLevel,
-        durationMinutes: m.durationMinutes,
-        difficulty: m.difficulty,
+        theme: m.theme,
+        topic: m.topic,
         outcomeCodes: m.outcomeCodes ?? [],
-        tags: m.tags ?? [],
+        tags: [],
         confidence: m.confidence,
       },
     };
@@ -827,10 +814,9 @@ export class UploadComponent {
     this.selectedType.set('Game');
     this.extraction.set(null);
     this.draftContentId.set(null);
-    this.form.reset({ difficulty: 'Medium' });
+    this.form.reset();
     this.selectedSubjects.set([]);
     this.selectedGradeLevels.set([]);
-    this.tags.set([]);
     this.gameKind.set('');
     this.theme.set('');
     this.topic.set('');

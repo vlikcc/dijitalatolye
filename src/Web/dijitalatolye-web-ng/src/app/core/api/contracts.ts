@@ -33,7 +33,7 @@ export function formatContentSubjects(subjects?: string[] | null): string {
 /** Sınıf seviyelerini görüntüleme metnine çevirir. */
 export function formatContentGradeLevels(gradeLevels?: number[] | null): string {
   if (!gradeLevels?.length) return 'Tüm Seviyeler';
-  return gradeLevels.map((g) => `${g}. Sınıf`).join(', ');
+  return gradeLevels.map((g) => (g <= 0 ? 'Okul Öncesi' : `${g}. Sınıf`)).join(', ');
 }
 
 export interface ContentDetail extends ContentSummary {
@@ -67,6 +67,10 @@ export interface AiSuggestionInput {
   outcomeCodes: string[];
   tags: string[];
   confidence: number;
+  gradeLevels?: number[];
+  gameKind?: string | null;
+  theme?: string | null;
+  topic?: string | null;
 }
 
 export interface CreateContentRequest {
@@ -152,12 +156,14 @@ export interface MetadataExtractResponse {
 export interface AiExtractedMetadataDto {
   title: string | null;
   description: string | null;
+  gradeLevels: number[];
+  /** Yalnızca oyun. */
+  gameKind: string | null;
+  /** Ders, tema, konu ve kazanım yalnızca ders içeriğinde dolar. */
   subject: string | null;
-  gradeLevel: number | null;
-  durationMinutes: number | null;
-  difficulty: string | null;
+  theme: string | null;
+  topic: string | null;
   outcomeCodes: string[];
-  tags: string[];
   confidence: number;
   candidateOutcomeCount: number;
   rawDraftResponse?: string | null;

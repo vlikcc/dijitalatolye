@@ -3,13 +3,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ApiService } from '@core/api/api.service';
-import { ContentType, formatContentGradeLevels, formatContentSubjects } from '@core/api/contracts';
+import { ContentType, formatContentSubjects } from '@core/api/contracts';
 import { AccountSideComponent } from '@layouts/shell/account-side.component';
 import { IconDirective } from '@shared/ui/icon.directive';
 import { ConfirmService } from '@shared/ui/confirm.service';
 import { PublicationService } from '@shared/ui/publication.service';
 import { ToastService } from '@shared/ui/toast.service';
-import { typeMeta } from '@shared/ui/atolye';
+import { gradeTags, stagesOf, typeMeta } from '@shared/ui/atolye';
 import { DraftCoverService } from '@shared/ui/draft-cover.service';
 import { CRITERIA } from './criteria';
 
@@ -42,6 +42,13 @@ interface ContentMeta {
 interface AiSuggestion {
   subject?: string | null; gradeLevel?: number | null; durationMinutes?: number | null;
   difficulty?: string | null; outcomeCodes: string[]; tags: string[]; confidence: number;
+  gradeLevels?: number[] | null; gameKind?: string | null; theme?: string | null; topic?: string | null;
+}
+
+/** Content servisi öneriyi PascalCase anahtarlarla saklar ("OutcomeCodes"); anahtarlar camelCase'e çevrilir. */
+function parseSuggestion(json: string): AiSuggestion {
+  const raw = JSON.parse(json) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k[0].toLowerCase() + k.slice(1), v])) as unknown as AiSuggestion;
 }
 
 type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
@@ -72,7 +79,7 @@ type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
                 @if (playUrl()) {
                   <div class="player">
                     <!-- Önizleme sandbox içinde; allow-same-origin YOK (güvenilmeyen öğretmen paketi). -->
-                    <iframe class="player-frame" [src]="playUrl()" sandbox="allow-scripts" referrerpolicy="no-referrer" [title]="item()!.title + ' önizleme'"></iframe>
+                    <iframe class="player-frame" [src]="playUrl()" sandbox="allow-scripts" allow="fullscreen" referrerpolicy="no-referrer" [title]="item()!.title + ' önizleme'"></iframe>
                   </div>
                 } @else if (playError()) {
                   <div class="notice"><svg daIcon="alert"></svg> {{ playError() }}</div>
@@ -84,14 +91,13 @@ type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
                   <div><h3>{{ item()!.title }}</h3>
                     @if (content()?.source === 'AiStudio') { <span class="tag tg-violet">AI Oyun Stüdyosu ile üretildi{{ content()!.generatedByModel ? ' · ' + content()!.generatedByModel : '' }}</span> }
                     <dl class="kv small">
-                      <dt>Ders</dt><dd>{{ formatContentSubjects(content()?.subjects) }}</dd>
-                      <dt>Sınıf</dt><dd>{{ formatContentGradeLevels(content()?.gradeLevels) }}</dd>
+                      <dt>Kademe</dt><dd>{{ stagesOf(content()?.gradeLevels).join(', ') || '—' }}</dd>
+                      @if (gradeTags(content()?.type, content()?.gradeLevels); as g) { @if (g.length) { <dt>Sınıf</dt><dd>{{ g.join(', ') }}</dd> } }
+                      @if (content()?.subjects?.length) { <dt>Ders</dt><dd>{{ formatContentSubjects(content()?.subjects) }}</dd> }
                       @if (content()?.gameKind) { <dt>Oyun Türü</dt><dd>{{ content()!.gameKind }}</dd> }
                       @if (content()?.theme) { <dt>Tema / Ünite</dt><dd>{{ content()!.theme }}</dd> }
                       @if (content()?.topic) { <dt>Konu</dt><dd>{{ content()!.topic }}</dd> }
-                      <dt>Zorluk</dt><dd>{{ content()?.difficulty || '—' }}</dd>
-                      <dt>Kazanımlar</dt><dd>{{ content()?.outcomeCodes?.join(', ') || '—' }}</dd>
-                      <dt>Etiketler</dt><dd>{{ content()?.tags?.join(', ') || '—' }}</dd>
+                      @if (isLesson() || content()?.outcomeCodes?.length) { <dt>Kazanımlar</dt><dd>{{ content()?.outcomeCodes?.join(', ') || '—' }}</dd> }
                     </dl>
                   </div>
                 </div>
@@ -130,17 +136,16 @@ type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
                   @if (!content()) { <p class="muted small">Yükleniyor…</p> }
                   @else if (!ai()) { <p class="muted small">Bu içerik için AI önerisi kaydedilmemiş.</p> }
                   @else {
+                    <dl class="kv small">
+                      @for (r of aiRows(); track r[0]) { <dt>{{ r[0] }}</dt><dd><b>{{ r[1] || '—' }}</b> (AI: {{ r[2] || '—' }})</dd> }
+                    </dl>
+                    @if (isLesson()) {
                     <div class="two">
                       <div><p class="sel-label">Kazanımlar — öğretmen</p><div class="tags">@for (c of content()!.outcomeCodes; track c) { <span class="tag tg-gray">{{ c }}</span> } @empty { <span class="muted">—</span> }</div></div>
                       <div><p class="sel-label">Kazanımlar — AI</p><div class="tags">@for (c of ai()!.outcomeCodes; track c) { <span class="tag" [class.tg-green]="content()!.outcomeCodes.includes(c)" [class.tg-amber]="!content()!.outcomeCodes.includes(c)">{{ c }}</span> } @empty { <span class="muted">—</span> }</div></div>
                     </div>
                     @if (outcomesDiffer()) { <button type="button" class="btn btn-soft btn-sm" [disabled]="busy()" (click)="applyOutcomes()">Kazanımları uygula</button> }
-                    <div class="two">
-                      <div><p class="sel-label">Etiketler — öğretmen</p><div class="tags">@for (t of content()!.tags; track t) { <span class="tag tg-gray">{{ t }}</span> } @empty { <span class="muted">—</span> }</div></div>
-                      <div><p class="sel-label">Etiketler — AI</p><div class="tags">@for (t of ai()!.tags; track t) { <span class="tag" [class.tg-green]="content()!.tags.includes(t)" [class.tg-amber]="!content()!.tags.includes(t)">{{ t }}</span> } @empty { <span class="muted">—</span> }</div></div>
-                    </div>
-                    @if (tagsDiffer()) { <button type="button" class="btn btn-soft btn-sm" [disabled]="busy()" (click)="applyTags()">Etiketleri uygula</button> }
-                    <p class="hint">Zorluk: <b>{{ content()!.difficulty || '—' }}</b> (AI: {{ ai()!.difficulty || '—' }}) · Sınıf: <b>{{ formatContentGradeLevels(content()!.gradeLevels) }}</b> (AI: {{ ai()!.gradeLevel ?? '—' }}) · Ders: <b>{{ formatContentSubjects(content()!.subjects) }}</b> (AI: {{ ai()!.subject ?? '—' }})</p>
+                    }
                   }
                 </section>
               </div>
@@ -186,12 +191,14 @@ export class EditorReviewComponent implements OnInit {
   private readonly draftCovers = inject(DraftCoverService);
 
   readonly formatContentSubjects = formatContentSubjects;
-  readonly formatContentGradeLevels = formatContentGradeLevels;
 
   readonly item = signal<ReviewItem | null>(null);
   readonly report = signal<ModerationReport | null>(null);
   readonly content = signal<ContentMeta | null>(null);
   readonly ai = signal<AiSuggestion | null>(null);
+  readonly isLesson = computed(() => this.content()?.type === 'DigitalContent');
+  readonly stagesOf = stagesOf;
+  readonly gradeTags = gradeTags;
   readonly playUrl = signal<SafeResourceUrl | null>(null);
   readonly playUrlRaw = signal<string | null>(null);
   readonly playError = signal<string | null>(null);
@@ -303,7 +310,7 @@ export class EditorReviewComponent implements OnInit {
       next: (c) => {
         this.content.set(c);
         if (c?.aiSuggestionJson) {
-          try { this.ai.set(JSON.parse(c.aiSuggestionJson) as AiSuggestion); }
+          try { this.ai.set(parseSuggestion(c.aiSuggestionJson)); }
           catch { this.ai.set(null); }
         } else {
           this.ai.set(null);
@@ -311,6 +318,25 @@ export class EditorReviewComponent implements OnInit {
       },
     });
   }
+
+  /** Yalnızca türün kendi alanları: [alan, öğretmenin seçimi, AI önerisi]. */
+  readonly aiRows = computed<Array<[string, string, string]>>(() => {
+    const c = this.content();
+    const a = this.ai();
+    if (!c || !a) return [];
+    const grades = a.gradeLevels ?? (a.gradeLevel != null ? [a.gradeLevel] : []);
+    if (!this.isLesson()) {
+      const rows: Array<[string, string, string]> = [['Kademe', stagesOf(c.gradeLevels).join(', '), stagesOf(grades).join(', ')]];
+      if (c.type === 'Game') rows.push(['Oyun Türü', c.gameKind ?? '', a.gameKind ?? '']);
+      return rows;
+    }
+    return [
+      ['Sınıf', gradeTags(c.type, c.gradeLevels).join(', '), gradeTags(c.type, grades).join(', ')],
+      ['Ders', (c.subjects ?? []).join(', '), a.subject ?? ''],
+      ['Tema / Ünite', c.theme ?? '', a.theme ?? ''],
+      ['Konu', c.topic ?? '', a.topic ?? ''],
+    ];
+  });
 
   aiConfidencePct(): number { return Math.round((this.ai()?.confidence ?? 0) * 100); }
 
@@ -320,14 +346,7 @@ export class EditorReviewComponent implements OnInit {
     return sug.length > 0 && (cur.length !== sug.length || sug.some((c) => !cur.includes(c)));
   }
 
-  tagsDiffer(): boolean {
-    const cur = this.content()?.tags ?? [];
-    const sug = this.ai()?.tags ?? [];
-    return sug.length > 0 && (cur.length !== sug.length || sug.some((t) => !cur.includes(t)));
-  }
-
   applyOutcomes(): void { this.applyEditorMetadata({ outcomeCodes: this.ai()?.outcomeCodes ?? [] }); }
-  applyTags(): void { this.applyEditorMetadata({ tags: this.ai()?.tags ?? [] }); }
 
   private applyEditorMetadata(patch: Record<string, unknown>): void {
     const contentId = this.content()?.id;
