@@ -1680,8 +1680,6 @@ main.page-profile .btn-ghost {
 .owner small { display: block; color: var(--a-muted); font-size: 12px; }
 .player { position: relative; border-radius: 14px; overflow: hidden; background: #0f172a; }
 .player-frame { width: 100%; aspect-ratio: 16 / 10; border: 0; display: block; background: #fff; }
-.player:fullscreen .player-frame { height: 100%; aspect-ratio: auto; }
-.player-fs { position: absolute; right: 8px; top: 8px; background: rgba(255, 255, 255, .9); }
 .reader { background: #3b4256; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; outline: none; }
 .reader:fullscreen { justify-content: center; }
 .reader-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #2c3245; color: #fff; font-weight: 700; font-size: 14px; }

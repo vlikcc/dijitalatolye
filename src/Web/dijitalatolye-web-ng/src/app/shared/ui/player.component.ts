@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, input, viewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ApiService } from '@core/api/api.service';
-import { IconDirective } from './icon.directive';
 
 /** İçerik (iframe) → host arasındaki postMessage sözleşmesi. da-sdk.js bu mesajları üretir. */
 interface ContentTrackMessage {
@@ -14,25 +13,21 @@ interface ContentTrackMessage {
 
 /**
  * Prototipteki Viewers.frame: izole iframe oynatıcı (`.player`).
- * Oyunların kendi tam ekran düğmesi vardır; bizimki yalnızca diğer türlerde gösterilir.
+ * Tam ekran düğmesi içeriğin kendisindedir; site ayrıca düğme eklemez, yalnızca iframe'e izin verir.
  * Oynatma, ilerleme ve tamamlama olaylarını Analytics servisine iletir.
  */
 @Component({
   selector: 'da-player',
   standalone: true,
-  imports: [IconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { style: 'display: contents' },
   template: `
-    <div class="player" #box>
+    <div class="player">
       <!-- GÜVENLİK: İçerik /cdn üzerinden uygulamayla AYNI origin'de servis edilir. Bu yüzden
            sandbox'a allow-same-origin EKLENMEZ; aksi halde güvenilmeyen öğretmen HTML'i uygulamanın
            depolamasına erişebilirdi. allow-scripts ile içerik opaque origin'de çalışır;
            ilerleme bildirimi postMessage (da-sdk.js) ile yapılır. -->
       <iframe #frame class="player-frame" [src]="src()" sandbox="allow-scripts" allow="fullscreen" referrerpolicy="no-referrer" [title]="title() + ' oynatıcı'"></iframe>
-      @if (type() && type() !== 'Game') {
-        <button type="button" class="icon-btn player-fs" aria-label="Tam ekran" (click)="fullscreen()"><svg daIcon="maximize"></svg></button>
-      }
     </div>
   `,
 })
@@ -40,14 +35,12 @@ export class PlayerComponent implements OnDestroy {
   readonly slug = input.required<string>();
   readonly contentId = input<string | null>(null);
   readonly title = input('');
-  readonly type = input<string | null | undefined>(null);
   /** false ise oynatma olayları gönderilmez (ör. editör önizlemesi). */
   readonly track = input(true);
 
   private readonly api = inject(ApiService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly frame = viewChild<ElementRef<HTMLIFrameElement>>('frame');
-  private readonly box = viewChild<ElementRef<HTMLElement>>('box');
 
   readonly src = computed<SafeResourceUrl>(() =>
     this.sanitizer.bypassSecurityTrustResourceUrl(`/api/contents/by-slug/${encodeURIComponent(this.slug())}/play`));
@@ -68,13 +61,6 @@ export class PlayerComponent implements OnDestroy {
       this.completedFromContent = false;
       this.api.post('/analytics/events', { contentId: id, type: 'Play', durationSeconds: 0, source: 'web' }).subscribe();
     });
-  }
-
-  fullscreen(): void {
-    const el = this.box()?.nativeElement;
-    if (!el) return;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
-    else el.requestFullscreen?.().catch(() => undefined);
   }
 
   ngOnDestroy(): void {

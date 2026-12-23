@@ -80,7 +80,7 @@ interface Comment { id: string; body: string; userId: string; createdAt: string;
               @if (state() === 'Unpublished') {
                 <div class="notice"><svg daIcon="info"></svg> Bu içerik yayından kaldırıldı; oynatıcı kapalı.</div>
               } @else if (c.slug) {
-                <section class="card view-main"><da-player [slug]="c.slug" [contentId]="contentId()" [title]="c.title" [type]="c.type" /></section>
+                <section class="card view-main"><da-player [slug]="c.slug" [contentId]="contentId()" [title]="c.title" /></section>
               } @else {
                 <div class="notice"><svg daIcon="info"></svg> Bu içerik henüz yayında değil; oynatıcı yayımlandıktan sonra açılır.</div>
               }
