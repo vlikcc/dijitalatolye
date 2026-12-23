@@ -11,7 +11,7 @@ import { ConfirmService } from '@shared/ui/confirm.service';
 import { ToastService } from '@shared/ui/toast.service';
 import { deleteConfirmText, statusBadge } from '@shared/ui/status';
 import { CurriculumService, topicsOf } from '@shared/ui/curriculum.service';
-import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, gradeLabel, gradeTags, stageClass, stagesOf } from '@shared/ui/atolye';
+import { GAME_KINDS, STAGES, STAGE_GRADES, TYPE_META, TypeKey, coverUrl, cardTags, gradeLabel, stagesOf } from '@shared/ui/atolye';
 import { DraftCoverService } from '@shared/ui/draft-cover.service';
 
 interface ContentItem {
@@ -96,9 +96,7 @@ function toOptions(values: string[]): SelectOption[] { return values.map((v) => 
               <h3><a [routerLink]="viewLink(c)">{{ c.title }}</a></h3>
               <div class="ccard-type-row"><span class="ccard-type-badge type-{{ meta().key }}"><da-type-icon [type]="meta().key" /><span>{{ meta().label }}</span></span></div>
               <div class="tags">
-                @for (s of stagesOf(c.gradeLevels); track s) { <span class="tag {{ stageCls(s) }}">{{ s }}</span> }
-                @for (g of gradeTags(c.type, c.gradeLevels); track g) { <span class="tag tg-blue">{{ g }}</span> }
-                @if (c.subjects?.[0]; as s) { <span class="tag tg-teal">{{ s }}</span> }
+                @for (t of cardTags(c); track t.text) { <span class="tag {{ t.cls }}">{{ t.text }}</span> }
               </div>
               @if (c.status === 'AutoRejected' && c.autoRejectReason) { <p class="clamp">{{ c.autoRejectReason }}</p> }
               <div class="card-actions">
@@ -140,9 +138,7 @@ export class MyContentsComponent implements OnInit {
   readonly failedCovers = signal<ReadonlySet<string>>(new Set());
   /** Yayına alınmamış içeriklerin paketteki kapağı (içerik id → imzalı URL). */
   readonly draftCoverUrls = signal<ReadonlyMap<string, string>>(new Map());
-  readonly stageCls = stageClass;
-  readonly stagesOf = stagesOf;
-  readonly gradeTags = gradeTags;
+  readonly cardTags = cardTags;
   readonly stageOptions: SelectOption[] = STAGES.map((s) => ({ value: s, label: s }));
 
   readonly kindOptions = toOptions(GAME_KINDS);

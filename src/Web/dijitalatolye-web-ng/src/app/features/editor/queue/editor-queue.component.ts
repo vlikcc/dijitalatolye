@@ -104,7 +104,7 @@ export class EditorQueueComponent implements OnInit, OnDestroy {
         const m = this.metas()[item.contentId];
         const meta = typeMeta(m?.type);
         const stages = stagesOf(m?.gradeLevels);
-        const subject = m?.subjects?.[0] ?? null;
+        const subject = m?.type === 'DigitalContent' ? (m.subjects ?? []).join(', ') : '';
         const badge = AI_STATES[item.aiDecision] ?? { label: 'İnceleme Bekliyor', cls: 'st-pending' };
         const cover = this.covers()[item.contentId] ?? meta.cover;
         return { item, meta, cover, known: !!m?.type, stages, subject, desc: m?.description ?? '', badge };

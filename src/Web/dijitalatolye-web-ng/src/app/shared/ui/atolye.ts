@@ -71,16 +71,26 @@ export function toggleStage(gradeLevels: number[], stage: string): number[] {
   return rest.length < gradeLevels.length ? rest : [...rest, ...own].sort((a, b) => a - b);
 }
 
-/**
- * Kartta gösterilecek sınıf etiketleri: seçilen sınıfların hepsi. Oyun ve e-kitapta kademe seçilir;
- * kademenin tamamı seçiliyse kademe etiketi yeterlidir. Okul öncesinin ayrıca sınıfı yoktur.
- */
+/** Sınıf etiketleri: yalnızca ders içeriğinde sınıf seçilir; oyun ve e-kitapta kademe yeterlidir. */
 export function gradeTags(type: string | null | undefined, gradeLevels?: number[] | null): string[] {
-  const all = gradeLevels ?? [];
-  return stagesOf(all)
-    .filter((s) => type === 'DigitalContent' || !STAGE_GRADES[s].every((g) => all.includes(g)))
-    .flatMap((s) => STAGE_GRADES[s].filter((g) => g > 0 && all.includes(g)))
-    .map(gradeLabel);
+  if (type !== 'DigitalContent') return [];
+  return [...(gradeLevels ?? [])].filter((g) => g > 0).sort((a, b) => a - b).map(gradeLabel);
+}
+
+/**
+ * İçerik kartının etiketleri; seçilenlerin hepsi gösterilir.
+ * Oyun: kademe + oyun türü · E-kitap: kademe · Ders içeriği: kademe + sınıf + ders.
+ */
+export function cardTags(c: {
+  type?: string | null; gradeLevels?: number[] | null; subjects?: string[] | null; gameKind?: string | null;
+}): Array<{ text: string; cls: string }> {
+  const tags = stagesOf(c.gradeLevels).map((s) => ({ text: s, cls: stageClass(s) }));
+  if (c.type === 'Game' && c.gameKind) tags.push({ text: c.gameKind, cls: 'tg-purple' });
+  if (c.type === 'DigitalContent') {
+    tags.push(...gradeTags(c.type, c.gradeLevels).map((g) => ({ text: g, cls: 'tg-blue' })));
+    tags.push(...(c.subjects ?? []).map((d) => ({ text: d, cls: 'tg-teal' })));
+  }
+  return tags;
 }
 
 /** Kademe etiketinin renk sınıfı (prototipteki UI.tags ile aynı eşleme). */
