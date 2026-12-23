@@ -72,7 +72,6 @@ type Decision = 'Approved' | 'Rejected' | 'RevisionRequested';
             <div class="modal-head">
               <span class="rv-ic"><svg [daIcon]="meta().icon"></svg></span>
               <div><h2>{{ item()!.title }}</h2><small>{{ meta().label }} · AI skoru {{ item()!.aiScore }}</small></div>
-              @if (playUrlRaw()) { <a class="btn btn-ghost btn-sm" [href]="playUrlRaw()" target="_blank" rel="noopener"><svg daIcon="maximize"></svg>Yeni sekmede aç</a> }
             </div>
             <div class="rv-grid">
               <div class="rv-preview">
@@ -200,7 +199,6 @@ export class EditorReviewComponent implements OnInit {
   readonly stagesOf = stagesOf;
   readonly gradeTags = gradeTags;
   readonly playUrl = signal<SafeResourceUrl | null>(null);
-  readonly playUrlRaw = signal<string | null>(null);
   readonly playError = signal<string | null>(null);
   readonly busy = signal(false);
   comment = '';
@@ -295,7 +293,6 @@ export class EditorReviewComponent implements OnInit {
     this.api.get<{ url: string }>(`/contents/${contentId}/preview-url`).subscribe({
       next: (r) => {
         if (!r?.url) { this.playError.set('Önizleme adresi alınamadı.'); return; }
-        this.playUrlRaw.set(r.url);
         this.playUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(r.url));
       },
       error: (e) => {
