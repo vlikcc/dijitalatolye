@@ -17,5 +17,8 @@ public static class ContentSubmittedEventFactory
             Tags = content.Tags.AsReadOnly(),
             GradeLevels = content.GradeLevels.AsReadOnly(),
             Subjects = content.Subjects.AsReadOnly(),
+            ContentType = content.Type.ToString(),
+            GameKind = content.GameKind,
+            Description = content.Description,
         };
 }

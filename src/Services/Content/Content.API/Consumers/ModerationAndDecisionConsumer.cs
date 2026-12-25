@@ -48,7 +48,7 @@ public sealed class AIModerationCompletedConsumer : IConsumer<AIModerationComple
 
         if (msg.Decision == ModerationDecision.AutoReject)
         {
-            content.AutoRejectReason = BuildAiRejectReason(msg.CriticalFlags, msg.Score);
+            content.AutoRejectReason = BuildAiRejectReason(msg.CriticalFlags, msg.Score, msg.Summary, msg.BlockingIssue);
             content.TransitionTo(ContentState.AutoRejected);
         }
         else if (content.State == ContentState.AIReviewed)
@@ -59,14 +59,21 @@ public sealed class AIModerationCompletedConsumer : IConsumer<AIModerationComple
         await _db.SaveChangesAsync(context.CancellationToken);
     }
 
-    /// <summary>AI moderasyon kritik bayraklarını + skoru panelde gösterilecek Türkçe özete çevirir.</summary>
-    private static string BuildAiRejectReason(IReadOnlyCollection<string> criticalFlags, int score)
+    /// <summary>
+    /// Ret gerekçesini öğretmenin anlayacağı Türkçe metne çevirir: güvenlik bulgusu varsa bulgular,
+    /// içerik açılamıyorsa nedeni, yoksa kalite puanı (yüksek olan iyidir) ve AI'ın kısa gerekçesi.
+    /// </summary>
+    public static string BuildAiRejectReason(IReadOnlyCollection<string>? criticalFlags, int score, string? summary, string? blockingIssue = null)
     {
         var flags = criticalFlags?.Where(f => !string.IsNullOrWhiteSpace(f)).ToArray() ?? Array.Empty<string>();
-        var baseMsg = "AI moderasyonu içeriği uygun bulmadı";
-        return flags.Length == 0
-            ? $"{baseMsg} (risk skoru: {score})"
-            : $"{baseMsg}: {string.Join("; ", flags)} (risk skoru: {score})";
+        if (flags.Length > 0)
+            return $"Yapay zekâ ön incelemesinde güvenlik sorunu bulundu: {string.Join("; ", flags)}";
+
+        if (!string.IsNullOrWhiteSpace(blockingIssue))
+            return $"İçerik açılamıyor. {blockingIssue.Trim()}";
+
+        var baseMsg = $"Yapay zekâ ön incelemesinde kalite puanı düşük kaldı (100 üzerinden {score})";
+        return string.IsNullOrWhiteSpace(summary) ? $"{baseMsg}." : $"{baseMsg}. Gerekçe: {summary.Trim()}";
     }
 }
 

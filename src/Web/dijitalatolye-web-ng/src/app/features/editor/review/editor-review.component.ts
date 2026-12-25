@@ -20,6 +20,9 @@ const LLM_LABELS: Record<string, string> = {
   score: 'Puan', summary: 'Özet', rubric: 'Değerlendirme Kriterleri',
   pedagogicalFit: 'Pedagojik Uygunluk', languageQuality: 'Dil Kalitesi',
   safety: 'Güvenlik', accessibility: 'Erişilebilirlik', interactionQuality: 'Etkileşim Kalitesi',
+  functionality: 'Çalışma ve Kurgu', instructions: 'Nasıl Oynanır / Yönerge',
+  opens: 'Açılıyor mu', devices: 'Cihazlarda Görüntülenme', startPage: 'Giriş Sayfası', fullscreen: 'Tam Ekran',
+  sensitivity: 'Toplumsal Hassasiyetler', standalone: 'Harici Bağımlılık',
   rationale: 'Gerekçe', outcomeAlignment: 'Kazanım Uyumu',
   flags: 'Kritik Bulgular', warnings: 'Uyarılar', suggestedRevisions: 'Revizyon Önerileri',
 };

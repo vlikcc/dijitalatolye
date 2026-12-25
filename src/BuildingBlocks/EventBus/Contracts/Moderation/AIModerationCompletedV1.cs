@@ -25,6 +25,12 @@ public sealed record AIModerationCompletedV1 : IntegrationEvent
     public required string ProviderName { get; init; }
 
     public required string ProviderModel { get; init; }
+
+    /// <summary>AI değerlendirmesinin kısa Türkçe özeti; ret gerekçesinde öğretmene gösterilir.</summary>
+    public string? Summary { get; init; }
+
+    /// <summary>İçerik açılamadığı için puana bakılmadan reddedildiyse nedeni.</summary>
+    public string? BlockingIssue { get; init; }
 }
 
 public enum ModerationDecision
